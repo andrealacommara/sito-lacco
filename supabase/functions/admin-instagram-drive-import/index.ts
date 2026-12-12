@@ -17,6 +17,7 @@ import {
   zipEntries,
 } from "../_shared/instagramExportParse.ts";
 import { importExport, normalizeExport } from "../_shared/instagramImport.ts";
+import { unfollowersTelegramHtml } from "../_shared/instagramNotify.ts";
 import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
 import { recentPrivateChats, sendTelegram } from "../_shared/telegram.ts";
 
@@ -322,6 +323,19 @@ Deno.serve(async (req) => {
     } else if (task === "telegram-test") {
       await sendTelegram(
         "✅ Bot collegato: qui arriveranno gli unfollower di Instagram.",
+      );
+      result = { sent: true };
+    } else if (task === "telegram-sample") {
+      // Anteprima del formato reale della notifica, con dati di esempio.
+      await sendTelegram(
+        "🧪 <i>Messaggio di prova, dati di esempio</i>\n\n" +
+          unfollowersTelegramHtml(
+            [
+              { username: "instagram", since: "03/05/2024" },
+              { username: "creators", since: null },
+            ],
+            3,
+          ),
       );
       result = { sent: true };
     } else result = await runImport(sql);

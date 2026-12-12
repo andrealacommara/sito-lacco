@@ -263,7 +263,6 @@ export type InstagramSnapshotResponse = {
   ok: boolean;
   followers?: number;
   mediaTracked?: number;
-  alertSent?: boolean;
   // "ig_token_invalid": il token Graph va rigenerato (Meta code 190).
   code?: string;
   error?: string;
