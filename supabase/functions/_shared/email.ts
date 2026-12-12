@@ -64,12 +64,17 @@ function baseTemplate(
   .footer-text{color:#8e8e93 !important;}
   .footer-link,.footer-link a{color:#8e8e93 !important;}
   .email-accent{color:#f877a4 !important;}
+  .ig-user{color:#e5e5ea !important;border-bottom-color:#2c2c2e !important;}
+  .ig-meta{color:#8e8e93 !important;border-bottom-color:#2c2c2e !important;}
+  .ig-table{border-color:#2c2c2e !important;}
 }
 [data-ogsc] body,[data-ogsc] .email-outer{background-color:#111111 !important;}
 [data-ogsc] .email-card,[data-ogsc] .email-header,[data-ogsc] .email-body,[data-ogsc] .email-footer{background-color:#1c1c1e !important;}
 [data-ogsc] .email-body p,[data-ogsc] .rte-body p,[data-ogsc] .rte-body li{color:#e5e5ea !important;}
 [data-ogsc] .footer-text,[data-ogsc] .footer-link,[data-ogsc] .footer-link a{color:#8e8e93 !important;}
 [data-ogsc] .email-accent{color:#f877a4 !important;}
+[data-ogsc] .ig-user{color:#e5e5ea !important;}
+[data-ogsc] .ig-meta{color:#8e8e93 !important;}
 </style>
 </head>
 <body style="margin:0;padding:0;background:#f4f4f5;font-family:system-ui,sans-serif;color:#333333;">
@@ -259,6 +264,16 @@ export type InstagramDigestData =
 const IG_DOWNLOAD_URL =
   "https://accountscenter.instagram.com/info_and_permissions/dyi/";
 
+// Notifiche private all'admin: niente firma e un footer proprio (quello
+// "transactional" di default è il testo del magic link).
+const IG_EMAIL_OPTIONS = {
+  transactional: true,
+  customFooterContent: `<p class="footer-text" style="margin:0;font-size:12px;color:#555;line-height:1.5;">
+        Notifica automatica della dashboard Instagram di
+        <a class="footer-link" href="https://lacco.it/admin" style="color:#555;text-decoration:underline;">lacco.it</a>.
+      </p>`,
+};
+
 const META_APPS_URL = "https://developers.facebook.com/apps/";
 
 function igButton(href: string, label: string): string {
@@ -288,7 +303,7 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Richiedi l'export")}
     `,
-      { transactional: true },
+      IG_EMAIL_OPTIONS,
     );
   }
 
@@ -306,7 +321,7 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Rinnova l'export")}
     `,
-      { transactional: true },
+      IG_EMAIL_OPTIONS,
     );
   }
 
@@ -324,7 +339,7 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Apri le esportazioni")}
     `,
-      { transactional: true },
+      IG_EMAIL_OPTIONS,
     );
   }
 
@@ -342,7 +357,7 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       </p>
       ${igButton(META_APPS_URL, "Apri il Meta App Dashboard")}
     `,
-      { transactional: true },
+      IG_EMAIL_OPTIONS,
     );
   }
 
@@ -359,7 +374,7 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       </p>
       ${igButton(adminUrl, "Apri la dashboard")}
     `,
-      { transactional: true },
+      IG_EMAIL_OPTIONS,
     );
   }
 
@@ -367,8 +382,8 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
     .map(
       (u) =>
         `<tr>
-          <td style="padding:8px 12px;font-size:15px;color:#333;border-bottom:1px solid #e4e4e7;">@${u.username}</td>
-          <td style="padding:8px 12px;font-size:13px;color:#777;border-bottom:1px solid #e4e4e7;text-align:right;">${
+          <td class="ig-user" style="padding:8px 12px;font-size:15px;color:#333;border-bottom:1px solid #e4e4e7;">@${u.username}</td>
+          <td class="ig-meta" style="padding:8px 12px;font-size:13px;color:#777;border-bottom:1px solid #e4e4e7;text-align:right;">${
             u.since ? `ti seguiva dal ${u.since}` : "—"
           }</td>
         </tr>`,
@@ -381,12 +396,12 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
     <p style="margin:0 0 16px;font-size:15px;color:#555;line-height:1.6;">
       ${data.lost.length} unfollower · ${data.gained} nuovi follower nel periodo.
     </p>
-    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4e4e7;border-radius:8px;border-collapse:separate;overflow:hidden;">
-      ${rows || `<tr><td style="padding:12px;font-size:15px;color:#777;">Nessun unfollower 🎉</td></tr>`}
+    <table class="ig-table" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4e4e7;border-radius:8px;border-collapse:separate;overflow:hidden;">
+      ${rows || `<tr><td class="ig-meta" style="padding:12px;font-size:15px;color:#777;">Nessun unfollower 🎉</td></tr>`}
     </table>
     ${igButton(adminUrl, "Apri la dashboard")}
   `,
-    { transactional: true },
+    IG_EMAIL_OPTIONS,
   );
 }
 
