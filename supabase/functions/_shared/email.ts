@@ -253,6 +253,8 @@ export type InstagramDigestData =
   | {
       kind: "unfollowers";
       date: string;
+      // Riepilogo mensile: es. "novembre 2026" al posto di "dal <data>".
+      period?: string;
       gained: number;
       lost: { username: string; since: string | null }[];
     }
@@ -392,7 +394,7 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
 
   return baseTemplate(
     `
-    <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">Chi è sparito dal ${data.date}</p>
+    <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">${data.period ? `Chi è sparito a ${data.period}` : `Chi è sparito dal ${data.date}`}</p>
     <p style="margin:0 0 16px;font-size:15px;color:#555;line-height:1.6;">
       ${data.lost.length} unfollower · ${data.gained} nuovi follower nel periodo.
     </p>
@@ -420,7 +422,9 @@ export async function sendInstagramDigest(
             ? "[IG] Token scaduto: snapshot fermi"
             : data.kind === "drop"
               ? `[IG] Calo follower (${data.delta})`
-              : `[IG] ${data.lost.length} unfollower dal ${data.date}`;
+              : data.period
+                ? `[IG] Riepilogo ${data.period}: ${data.lost.length} unfollower`
+                : `[IG] ${data.lost.length} unfollower dal ${data.date}`;
 
   await resendSend({
     to: adminEmail,

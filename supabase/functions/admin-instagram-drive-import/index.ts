@@ -18,6 +18,7 @@ import {
 } from "../_shared/instagramExportParse.ts";
 import { importExport, normalizeExport } from "../_shared/instagramImport.ts";
 import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
+import { recentPrivateChats, sendTelegram } from "../_shared/telegram.ts";
 
 // Import automatico degli export Instagram consegnati da Meta su Google Drive.
 //
@@ -28,7 +29,10 @@ import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
 //   - default: importa gli export nuovi della cartella, dal più vecchio, con la
 //     STESSA logica del caricamento manuale (`importExport`), email compresa;
 //   - ?task=checks (una volta al giorno): promemoria di rinnovo dell'export
-//     programmato e avviso se non arrivano export da giorni.
+//     programmato e avviso se non arrivano export da giorni;
+//   - ?task=monthly (il 1° del mese): riepilogo email degli unfollower del mese
+//     precedente, solo se ce ne sono;
+//   - ?task=telegram-setup / telegram-test: configurazione del bot Telegram.
 // Auth: x-cron-secret dal Vault oppure admin (trigger manuale).
 
 type Db = ReturnType<typeof getSql>;
@@ -230,6 +234,58 @@ async function runChecks(sql: Db) {
   return { sent };
 }
 
+// ====== MONTHLY ====== //
+
+// Riepilogo email del mese solare precedente (ora italiana), con le stesse
+// esclusioni della dashboard: niente account spariti o segnati non disponibili.
+async function runMonthly(sql: Db) {
+  const rows = await sql<
+    { username: string; was_following_since: Date | null; period: string }[]
+  >`
+    with bounds as (
+      select
+        (date_trunc('month', now() at time zone 'Europe/Rome') - interval '1 month')
+          at time zone 'Europe/Rome' as from_ts,
+        date_trunc('month', now() at time zone 'Europe/Rome')
+          at time zone 'Europe/Rome' as to_ts
+    )
+    select e.username, e.was_following_since,
+           to_char(b.from_ts at time zone 'Europe/Rome', 'YYYY-MM') as period
+    from instagram.unfollow_events_classified e, bounds b
+    where e.detected_at >= b.from_ts and e.detected_at < b.to_ts
+      and not e.vanished and not e.marked_unavailable
+    order by e.detected_at
+  `;
+
+  if (rows.length === 0) return { sent: false, unfollowers: 0 };
+
+  const gainedRows = await sql<{ n: number }[]>`
+    select count(*)::int as n from instagram.follow_events
+    where detected_at >= (date_trunc('month', now() at time zone 'Europe/Rome') - interval '1 month') at time zone 'Europe/Rome'
+      and detected_at < date_trunc('month', now() at time zone 'Europe/Rome') at time zone 'Europe/Rome'
+  `;
+  const [year, month] = rows[0].period.split("-").map(Number);
+  const period = new Date(Date.UTC(year, month - 1, 15)).toLocaleDateString(
+    "it-IT",
+    { month: "long", year: "numeric" },
+  );
+
+  await sendInstagramDigest({
+    kind: "unfollowers",
+    date: new Date().toLocaleDateString("it-IT"),
+    period,
+    gained: gainedRows[0]?.n ?? 0,
+    lost: rows.map((r) => ({
+      username: r.username,
+      since: r.was_following_since
+        ? new Date(r.was_following_since).toLocaleDateString("it-IT")
+        : null,
+    })),
+  });
+
+  return { sent: true, unfollowers: rows.length };
+}
+
 // ====== HANDLER ====== //
 
 Deno.serve(async (req) => {
@@ -255,8 +311,20 @@ Deno.serve(async (req) => {
   const task = new URL(req.url).searchParams.get("task");
 
   try {
-    const result =
-      task === "checks" ? await runChecks(sql) : await runImport(sql);
+    let result: Record<string, unknown>;
+
+    if (task === "checks") result = await runChecks(sql);
+    else if (task === "monthly") result = await runMonthly(sql);
+    else if (task === "telegram-setup") {
+      // Chat private che hanno scritto al bot: serve a leggere il chat_id
+      // dell'admin dopo il suo /start, da salvare nel secret TELEGRAM_CHAT_ID.
+      result = { chats: await recentPrivateChats() };
+    } else if (task === "telegram-test") {
+      await sendTelegram(
+        "✅ Bot collegato: qui arriveranno gli unfollower di Instagram.",
+      );
+      result = { sent: true };
+    } else result = await runImport(sql);
 
     return jsonResponse({ ok: true, ...result }, 200, origin);
   } catch (e) {
