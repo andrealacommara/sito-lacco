@@ -1,18 +1,34 @@
 import type postgres from "https://esm.sh/postgres@3.4.5";
 
-// Instagram Graph API (flow "Instagram API with Instagram Login").
-// Host: graph.instagram.com. Il token è long-lived (60gg) e rinnovabile
-// all'infinito via refresh_access_token (grant_type=ig_refresh_token, solo token).
+// Instagram Graph API. Due setup Meta supportati, scelti dal tipo di token:
+// - "Instagram API with Unified Login" (consigliato, unico con nuove feature):
+//   host graph.facebook.com, token "Business Integration System User" (EAA…),
+//   permessi instagram_basic + instagram_manage_insights. Nessun ig_refresh_token:
+//   la scadenza reale si legge da debug_token (spesso "mai").
+// - "Instagram API with Instagram Login" (legacy): host graph.instagram.com,
+//   token Instagram User (IGAA…) long-lived 60gg, rinnovabile via ig_refresh_token.
+// Riconoscere il setup dal token permette di migrare (e tornare indietro)
+// cambiando solo il secret IG_GRAPH_TOKEN.
 
-const GRAPH = "https://graph.instagram.com";
-const API_VERSION = "v21.0";
+type GraphSetup = "unified" | "instagram";
+
+const HOSTS: Record<GraphSetup, { base: string; version: string }> = {
+  unified: { base: "https://graph.facebook.com", version: "v26.0" },
+  instagram: { base: "https://graph.instagram.com", version: "v21.0" },
+};
+
 export const TOKEN_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000; // long-lived: 60gg
 const REFRESH_THRESHOLD_MS = 10 * 24 * 60 * 60 * 1000; // rinnova se < 10gg alla scadenza
 // Quante richieste insight per-post lanciare in parallelo (lotto): bilancia
 // velocità e rate limit della Graph API.
 const MEDIA_INSIGHTS_CONCURRENCY = 4;
 
-export const IG_USER_ID = Deno.env.get("IG_BUSINESS_ACCOUNT_ID") ?? "";
+// I token Instagram Login iniziano per "IG" (IGAA…); quelli Facebook/unified per "EAA".
+export function tokenSetup(token: string): GraphSetup {
+  return token.startsWith("IG") ? "instagram" : "unified";
+}
+
+const ENV_IG_USER_ID = Deno.env.get("IG_BUSINESS_ACCOUNT_ID") ?? "";
 
 type Sql = ReturnType<typeof postgres>;
 
@@ -45,7 +61,7 @@ export type MediaInsight = {
 // ── Token ────────────────────────────────────────────────────────────────────
 
 // Legge il token "vivo" da instagram.app_config; al primo run fa il bootstrap dal
-// secret IG_GRAPH_TOKEN (scadenza stimata 60gg) e lo persiste.
+// secret IG_GRAPH_TOKEN e lo persiste con la sua scadenza.
 export async function getAccessToken(sql: Sql): Promise<TokenState> {
   const rows = await sql<
     { access_token: string | null; token_expires_at: Date | null }[]
@@ -59,22 +75,48 @@ export async function getAccessToken(sql: Sql): Promise<TokenState> {
 
   if (!envToken) throw new Error("IG token non configurato (IG_GRAPH_TOKEN)");
 
-  const expiresAt = new Date(Date.now() + TOKEN_LIFETIME_MS);
+  const expiresAt = await tokenExpiry(envToken);
 
   await persistToken(sql, envToken, expiresAt);
 
   return { token: envToken, expiresAt };
 }
 
-export async function persistToken(sql: Sql, token: string, expiresAt: Date) {
+// expiresAt = null → token senza scadenza (tipico del login unificato).
+export async function persistToken(
+  sql: Sql,
+  token: string,
+  expiresAt: Date | null,
+) {
   await sql`
     insert into instagram.app_config (id, access_token, token_expires_at, updated_at)
-    values (1, ${token}, ${expiresAt.toISOString()}, now())
+    values (1, ${token}, ${expiresAt?.toISOString() ?? null}, now())
     on conflict (id) do update
       set access_token = excluded.access_token,
           token_expires_at = excluded.token_expires_at,
           updated_at = now()
   `;
+}
+
+// Scadenza di un token appena adottato. Instagram Login: long-lived 60gg.
+// Login unificato: la chiede a debug_token (expires_at 0 = mai). Best-effort:
+// se debug_token non risponde si assume "nessuna scadenza nota" (null); un token
+// davvero scaduto emerge comunque come code 190 con alert email dal cron.
+export async function tokenExpiry(token: string): Promise<Date | null> {
+  if (tokenSetup(token) === "instagram") {
+    return new Date(Date.now() + TOKEN_LIFETIME_MS);
+  }
+
+  try {
+    const data = await graphGet("debug_token", { input_token: token }, token);
+    const expiresAt = data?.data?.expires_at;
+
+    return typeof expiresAt === "number" && expiresAt > 0
+      ? new Date(expiresAt * 1000)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 // Rotazione: quando il token in DB è invalidato (code 190), si prova il secret
@@ -87,19 +129,37 @@ export function envTokenCandidate(failedToken: string): string | null {
   return envToken && envToken !== failedToken ? envToken : null;
 }
 
+// Migrazione al login unificato: se il secret contiene un token unificato e in DB
+// c'è ancora un token Instagram Login (ancora valido, quindi il fallback su 190
+// non scatterebbe mai), il secret ha la precedenza. Il chiamante lo persiste solo
+// dopo uno snapshot riuscito; se fallisce l'errore emerge invece di essere
+// nascosto dal vecchio token.
+export function envUpgradeCandidate(currentToken: string): string | null {
+  const envToken = Deno.env.get("IG_GRAPH_TOKEN") ?? "";
+
+  return envToken &&
+    envToken !== currentToken &&
+    tokenSetup(envToken) === "unified" &&
+    tokenSetup(currentToken) === "instagram"
+    ? envToken
+    : null;
+}
+
 // Rinnova il token se prossimo alla scadenza e ripersiste. Ritorna il token valido.
+// Solo Instagram Login: il token unificato non ha un refresh equivalente.
 export async function refreshIfNeeded(
   sql: Sql,
   state: TokenState,
 ): Promise<string> {
   if (
+    tokenSetup(state.token) !== "instagram" ||
     !state.expiresAt ||
     state.expiresAt.getTime() - Date.now() > REFRESH_THRESHOLD_MS
   ) {
     return state.token;
   }
 
-  const url = `${GRAPH}/refresh_access_token?grant_type=ig_refresh_token&access_token=${state.token}`;
+  const url = `${HOSTS.instagram.base}/refresh_access_token?grant_type=ig_refresh_token&access_token=${state.token}`;
   const res = await fetch(url);
 
   if (!res.ok) {
@@ -116,6 +176,63 @@ export async function refreshIfNeeded(
   await persistToken(sql, json.access_token, expiresAt);
 
   return json.access_token;
+}
+
+// ── Account ID ───────────────────────────────────────────────────────────────
+
+// ID dell'account professionale Instagram. Instagram Login: il secret
+// IG_BUSINESS_ACCOUNT_ID. Login unificato: verificato contro gli account
+// assegnati al token (/me/assigned_instagram_accounts; /me qui è il system user,
+// non l'account IG). Se il secret è tra quelli assegnati vince lui, altrimenti si
+// usa l'unico account assegnato. Cache per token: una sola chiamata per run.
+const accountIdCache = new Map<string, Promise<string>>();
+
+function igUserId(token: string): Promise<string> {
+  let id = accountIdCache.get(token);
+
+  if (!id) {
+    id = resolveIgUserId(token);
+    accountIdCache.set(token, id);
+  }
+
+  return id;
+}
+
+async function resolveIgUserId(token: string): Promise<string> {
+  if (tokenSetup(token) === "instagram") return ENV_IG_USER_ID;
+
+  let assigned: string[] = [];
+
+  try {
+    const data = await graphGet(
+      "me/assigned_instagram_accounts",
+      { fields: "id,username" },
+      token,
+    );
+
+    assigned = (data.data ?? [])
+      .map((a: { id?: string }) => a.id)
+      .filter((id: unknown): id is string => typeof id === "string");
+  } catch {
+    // es. token di test generato dal dashboard: si ripiega sul secret
+  }
+
+  if (
+    ENV_IG_USER_ID &&
+    (!assigned.length || assigned.includes(ENV_IG_USER_ID))
+  ) {
+    return ENV_IG_USER_ID;
+  }
+  if (assigned.length === 1) return assigned[0];
+  if (assigned.length > 1) {
+    throw new Error(
+      `Più account Instagram assegnati al token (${assigned.join(", ")}): imposta IG_BUSINESS_ACCOUNT_ID`,
+    );
+  }
+
+  throw new Error(
+    "Account Instagram non trovato: imposta IG_BUSINESS_ACCOUNT_ID",
+  );
 }
 
 // ── Errors ───────────────────────────────────────────────────────────────────
@@ -152,7 +269,9 @@ async function graphGet(
 ): Promise<any> {
   const qs = new URLSearchParams({ ...params, access_token: token });
 
-  return graphGetUrl(`${GRAPH}/${API_VERSION}/${path}?${qs}`);
+  const { base, version } = HOSTS[tokenSetup(token)];
+
+  return graphGetUrl(`${base}/${version}/${path}?${qs}`);
 }
 
 // Fetch di una URL Graph assoluta — usato per seguire i cursori di paginazione
@@ -178,7 +297,7 @@ async function graphGetUrl(url: string): Promise<any> {
 
 export async function fetchAccount(token: string): Promise<AccountData> {
   const data = await graphGet(
-    IG_USER_ID,
+    await igUserId(token),
     { fields: "followers_count,follows_count,media_count" },
     token,
   );
@@ -212,7 +331,7 @@ export async function fetchAccountInsights(
   // Reach giornaliero (serie storica: forma values[0].value).
   try {
     const data = await graphGet(
-      `${IG_USER_ID}/insights`,
+      `${await igUserId(token)}/insights`,
       { metric: "reach", period: "day" },
       token,
     );
@@ -225,7 +344,7 @@ export async function fetchAccountInsights(
   // Reach rolling a 28 giorni.
   try {
     const data = await graphGet(
-      `${IG_USER_ID}/insights`,
+      `${await igUserId(token)}/insights`,
       { metric: "reach", period: "days_28" },
       token,
     );
@@ -241,7 +360,7 @@ export async function fetchAccountInsights(
   for (const group of ACCOUNT_ENGAGEMENT_GROUPS) {
     try {
       const data = await graphGet(
-        `${IG_USER_ID}/insights`,
+        `${await igUserId(token)}/insights`,
         {
           metric: group.join(","),
           metric_type: "total_value",
@@ -270,7 +389,7 @@ export async function fetchAccountInsights(
   // disponibile sull'API Instagram Login.
   try {
     const data = await graphGet(
-      `${IG_USER_ID}/insights`,
+      `${await igUserId(token)}/insights`,
       { metric: "online_followers", period: "lifetime" },
       token,
     );
@@ -304,7 +423,7 @@ export async function fetchAccountInsights(
 }
 
 // Demografica dei follower (età, genere, paese, città). Best-effort: richiede
-// il permesso instagram_business_manage_insights e ≥100 follower. Se non
+// il permesso instagram_manage_insights (unified) / instagram_business_manage_insights (Instagram Login) e ≥100 follower. Se non
 // disponibile ritorna {} senza rompere lo snapshot.
 export async function fetchFollowerDemographics(
   token: string,
@@ -314,7 +433,7 @@ export async function fetchFollowerDemographics(
   for (const dim of ["age", "gender", "country", "city"]) {
     try {
       const data = await graphGet(
-        `${IG_USER_ID}/insights`,
+        `${await igUserId(token)}/insights`,
         {
           metric: "follower_demographics",
           period: "lifetime",
@@ -360,7 +479,7 @@ export async function fetchRecentMedia(
   const items: any[] = [];
 
   let page = await graphGet(
-    `${IG_USER_ID}/media`,
+    `${await igUserId(token)}/media`,
     { fields, limit: String(pageSize) },
     token,
   );
@@ -421,7 +540,7 @@ export async function fetchStories(token: string): Promise<MediaInsight[]> {
 
   try {
     list = await graphGet(
-      `${IG_USER_ID}/stories`,
+      `${await igUserId(token)}/stories`,
       {
         fields:
           "id,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url",

@@ -4,6 +4,7 @@ import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
 import { getSql } from "../_shared/db.ts";
 import {
   envTokenCandidate,
+  envUpgradeCandidate,
   fetchAccount,
   fetchAccountInsights,
   fetchFollowerDemographics,
@@ -14,7 +15,7 @@ import {
   isTokenInvalid,
   persistToken,
   refreshIfNeeded,
-  TOKEN_LIFETIME_MS,
+  tokenExpiry,
 } from "../_shared/instagram.ts";
 import { sendInstagramDigest } from "../_shared/email.ts";
 
@@ -111,12 +112,18 @@ Deno.serve(async (req) => {
 
   try {
     const tokenState = await getAccessToken(sql);
-    const token = await refreshIfNeeded(sql, tokenState);
+    const stored = await refreshIfNeeded(sql, tokenState);
+    // Migrazione: un token del login unificato nel secret ha la precedenza su
+    // quello Instagram Login ancora in DB.
+    const token = envUpgradeCandidate(stored) ?? stored;
 
     let data: Awaited<ReturnType<typeof collect>>;
 
     try {
       data = await collect(token);
+      if (token !== stored) {
+        await persistToken(sql, token, await tokenExpiry(token));
+      }
     } catch (e) {
       // Token in DB invalidato: se il secret IG_GRAPH_TOKEN è stato aggiornato
       // con un token nuovo, lo si prova e, se funziona, diventa quello in DB.
@@ -124,11 +131,7 @@ Deno.serve(async (req) => {
 
       if (!candidate) throw e;
       data = await collect(candidate);
-      await persistToken(
-        sql,
-        candidate,
-        new Date(Date.now() + TOKEN_LIFETIME_MS),
-      );
+      await persistToken(sql, candidate, await tokenExpiry(candidate));
     }
 
     const { account, insights, allMedia } = data;
