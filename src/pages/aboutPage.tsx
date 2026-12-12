@@ -25,7 +25,11 @@ export default function AboutPage() {
         />
         <meta content="index, follow" name="robots" />
         <link href="https://www.lacco.it/chi-sono" rel="canonical" />
-        <link href="https://www.lacco.it/chi-sono" hrefLang="it" rel="alternate" />
+        <link
+          href="https://www.lacco.it/chi-sono"
+          hrefLang="it"
+          rel="alternate"
+        />
         <link
           href="https://www.lacco.it/chi-sono"
           hrefLang="x-default"
@@ -48,7 +52,10 @@ export default function AboutPage() {
           content="Scopri chi è Lacco: cantante e cantautore italiano di R&B e Hip-Hop."
           name="twitter:description"
         />
-        <meta content="https://www.lacco.it/og-image.jpg" name="twitter:image" />
+        <meta
+          content="https://www.lacco.it/og-image.jpg"
+          name="twitter:image"
+        />
       </Helmet>
 
       <div>

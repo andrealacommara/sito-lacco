@@ -119,7 +119,11 @@ export default function ContactPage() {
         />
         <meta content="index, follow" name="robots" />
         <link href="https://www.lacco.it/contatti" rel="canonical" />
-        <link href="https://www.lacco.it/contatti" hrefLang="it" rel="alternate" />
+        <link
+          href="https://www.lacco.it/contatti"
+          hrefLang="it"
+          rel="alternate"
+        />
         <link
           href="https://www.lacco.it/contatti"
           hrefLang="x-default"
@@ -142,7 +146,10 @@ export default function ContactPage() {
           content="Scrivimi per collaborazioni, booking live o informazioni."
           name="twitter:description"
         />
-        <meta content="https://www.lacco.it/og-image.jpg" name="twitter:image" />
+        <meta
+          content="https://www.lacco.it/og-image.jpg"
+          name="twitter:image"
+        />
       </Helmet>
 
       <div className="flex flex-col items-center justify-center gap-4 py-8 md:py-10 mx-auto w-full max-w-4xl">
