@@ -3,13 +3,18 @@ import { verifyAdmin } from "../_shared/auth.ts";
 import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
 import { getSql } from "../_shared/db.ts";
 import {
+  envTokenCandidate,
   fetchAccount,
   fetchAccountInsights,
   fetchFollowerDemographics,
   fetchRecentMedia,
   fetchStories,
   getAccessToken,
+  IG_TOKEN_INVALID_MESSAGE,
+  isTokenInvalid,
+  persistToken,
   refreshIfNeeded,
+  TOKEN_LIFETIME_MS,
 } from "../_shared/instagram.ts";
 import { sendInstagramDigest } from "../_shared/email.ts";
 
@@ -18,10 +23,12 @@ import { sendInstagramDigest } from "../_shared/email.ts";
 // OPPURE verifyAdmin (trigger manuale dall'admin). verify_jwt=false in config.toml:
 // l'auth è interna. Unica fonte del segreto = il Vault, condivisa col job pg_cron.
 
+type Caller = "cron" | "admin" | null;
+
 async function authorized(
   req: Request,
   sql: ReturnType<typeof getSql>,
-): Promise<boolean> {
+): Promise<Caller> {
   const provided = req.headers.get("x-cron-secret");
 
   if (provided) {
@@ -32,14 +39,30 @@ async function authorized(
       `;
 
       if (rows[0]?.decrypted_secret && provided === rows[0].decrypted_secret) {
-        return true;
+        return "cron";
       }
     } catch {
       // se il Vault non è leggibile, si ripiega sull'auth admin
     }
   }
 
-  return verifyAdmin(req);
+  return (await verifyAdmin(req)) ? "admin" : null;
+}
+
+// Tutte le letture Graph di uno snapshot. fetchAccount è la prima e l'unica che
+// propaga gli errori (le altre sono best-effort): un token invalido emerge qui.
+async function collect(token: string) {
+  const account = await fetchAccount(token);
+  const insights = await fetchAccountInsights(token);
+  const demographics = await fetchFollowerDemographics(token);
+
+  if (Object.keys(demographics).length) insights.demographics = demographics;
+  const media = await fetchRecentMedia(token);
+  // Storie vive ora (best-effort): convivono coi post in media_insights,
+  // distinte da media_type = 'STORY'.
+  const stories = await fetchStories(token);
+
+  return { account, insights, allMedia: [...media, ...stories] };
 }
 
 // `authorized()` interroga il Vault appena vede un `x-cron-secret`, quindi ogni
@@ -67,7 +90,9 @@ Deno.serve(async (req) => {
 
   const sql = getSql();
 
-  if (!(await authorized(req, sql))) {
+  const caller = await authorized(req, sql);
+
+  if (!caller) {
     return jsonResponse({ ok: false, error: "Non autorizzato" }, 401, origin);
   }
 
@@ -88,16 +113,25 @@ Deno.serve(async (req) => {
     const tokenState = await getAccessToken(sql);
     const token = await refreshIfNeeded(sql, tokenState);
 
-    const account = await fetchAccount(token);
-    const insights = await fetchAccountInsights(token);
-    const demographics = await fetchFollowerDemographics(token);
+    let data: Awaited<ReturnType<typeof collect>>;
 
-    if (Object.keys(demographics).length) insights.demographics = demographics;
-    const media = await fetchRecentMedia(token);
-    // Storie vive ora (best-effort): convivono coi post in media_insights,
-    // distinte da media_type = 'STORY'.
-    const stories = await fetchStories(token);
-    const allMedia = [...media, ...stories];
+    try {
+      data = await collect(token);
+    } catch (e) {
+      // Token in DB invalidato: se il secret IG_GRAPH_TOKEN è stato aggiornato
+      // con un token nuovo, lo si prova e, se funziona, diventa quello in DB.
+      const candidate = isTokenInvalid(e) ? envTokenCandidate(token) : null;
+
+      if (!candidate) throw e;
+      data = await collect(candidate);
+      await persistToken(
+        sql,
+        candidate,
+        new Date(Date.now() + TOKEN_LIFETIME_MS),
+      );
+    }
+
+    const { account, insights, allMedia } = data;
 
     // Snapshot account (idempotente per giorno).
     await sql`
@@ -168,6 +202,23 @@ Deno.serve(async (req) => {
       origin,
     );
   } catch (e) {
+    if (isTokenInvalid(e)) {
+      // Dal cron nessuno vede la risposta: avvisa via email (best-effort).
+      if (caller === "cron") {
+        await sendInstagramDigest({ kind: "token" }).catch(() => {});
+      }
+
+      return jsonResponse(
+        {
+          ok: false,
+          code: "ig_token_invalid",
+          error: IG_TOKEN_INVALID_MESSAGE,
+        },
+        502,
+        origin,
+      );
+    }
+
     return jsonResponse({ ok: false, error: String(e) }, 500, origin);
   }
 });

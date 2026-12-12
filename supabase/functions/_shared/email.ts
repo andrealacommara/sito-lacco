@@ -251,10 +251,13 @@ export type InstagramDigestData =
       gained: number;
       lost: { username: string; since: string | null }[];
     }
-  | { kind: "reminder" };
+  | { kind: "reminder" }
+  | { kind: "token" };
 
 const IG_DOWNLOAD_URL =
   "https://accountscenter.instagram.com/info_and_permissions/dyi/";
+
+const META_APPS_URL = "https://developers.facebook.com/apps/";
 
 function igButton(href: string, label: string): string {
   return `<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
@@ -282,6 +285,24 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
         <a href="${adminUrl}" style="color:#c20e4d;">/admin</a> per aggiornare il diff degli unfollower.
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Richiedi l'export")}
+    `,
+      { transactional: true },
+    );
+  }
+
+  if (data.kind === "token") {
+    return baseTemplate(
+      `
+      <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">Token Instagram da rigenerare 🔑</p>
+      <p style="margin:0 0 8px;font-size:16px;color:#333;line-height:1.6;">
+        Meta ha invalidato il token della Graph API (es. dopo un cambio password):
+        lo snapshot giornaliero non riesce più a leggere i dati.
+      </p>
+      <p style="margin:0;font-size:15px;color:#555;line-height:1.6;">
+        Genera un nuovo token dal Meta App Dashboard, aggiorna il secret
+        <code>IG_GRAPH_TOKEN</code> su Supabase e premi "Aggiorna" in /admin.
+      </p>
+      ${igButton(META_APPS_URL, "Apri il Meta App Dashboard")}
     `,
       { transactional: true },
     );
@@ -338,9 +359,11 @@ export async function sendInstagramDigest(
   const subject =
     data.kind === "reminder"
       ? "[IG] Promemoria: carica l'export"
-      : data.kind === "drop"
-        ? `[IG] Calo follower (${data.delta})`
-        : `[IG] ${data.lost.length} unfollower dal ${data.date}`;
+      : data.kind === "token"
+        ? "[IG] Token scaduto: snapshot fermi"
+        : data.kind === "drop"
+          ? `[IG] Calo follower (${data.delta})`
+          : `[IG] ${data.lost.length} unfollower dal ${data.date}`;
 
   await resendSend({
     to: adminEmail,

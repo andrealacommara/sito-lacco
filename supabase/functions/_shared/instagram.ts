@@ -6,6 +6,7 @@ import type postgres from "https://esm.sh/postgres@3.4.5";
 
 const GRAPH = "https://graph.instagram.com";
 const API_VERSION = "v21.0";
+export const TOKEN_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000; // long-lived: 60gg
 const REFRESH_THRESHOLD_MS = 10 * 24 * 60 * 60 * 1000; // rinnova se < 10gg alla scadenza
 // Quante richieste insight per-post lanciare in parallelo (lotto): bilancia
 // velocità e rate limit della Graph API.
@@ -58,14 +59,14 @@ export async function getAccessToken(sql: Sql): Promise<TokenState> {
 
   if (!envToken) throw new Error("IG token non configurato (IG_GRAPH_TOKEN)");
 
-  const expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + TOKEN_LIFETIME_MS);
 
   await persistToken(sql, envToken, expiresAt);
 
   return { token: envToken, expiresAt };
 }
 
-async function persistToken(sql: Sql, token: string, expiresAt: Date) {
+export async function persistToken(sql: Sql, token: string, expiresAt: Date) {
   await sql`
     insert into instagram.app_config (id, access_token, token_expires_at, updated_at)
     values (1, ${token}, ${expiresAt.toISOString()}, now())
@@ -74,6 +75,16 @@ async function persistToken(sql: Sql, token: string, expiresAt: Date) {
           token_expires_at = excluded.token_expires_at,
           updated_at = now()
   `;
+}
+
+// Rotazione: quando il token in DB è invalidato (code 190), si prova il secret
+// IG_GRAPH_TOKEN se diverso da quello appena fallito. Così per ruotare il token
+// basta aggiornare il secret su Supabase e premere "Aggiorna": il chiamante lo
+// persiste in DB solo dopo una chiamata Graph andata a buon fine.
+export function envTokenCandidate(failedToken: string): string | null {
+  const envToken = Deno.env.get("IG_GRAPH_TOKEN") ?? "";
+
+  return envToken && envToken !== failedToken ? envToken : null;
 }
 
 // Rinnova il token se prossimo alla scadenza e ripersiste. Ritorna il token valido.
@@ -107,6 +118,31 @@ export async function refreshIfNeeded(
   return json.access_token;
 }
 
+// ── Errors ───────────────────────────────────────────────────────────────────
+
+// Errore Graph strutturato: conserva status HTTP e `error.code` di Meta, così i
+// chiamanti distinguono un token invalido (190) dagli altri guasti.
+export class GraphApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: number | null,
+    body: string,
+  ) {
+    super(`Graph API ${status}: ${body}`);
+    this.name = "GraphApiError";
+  }
+}
+
+// 190 = token scaduto, revocato o invalidato (cambio password, controllo di
+// sicurezza Meta). Nessun refresh lo recupera: serve un token nuovo.
+export function isTokenInvalid(e: unknown): boolean {
+  return e instanceof GraphApiError && e.code === 190;
+}
+
+export const IG_TOKEN_INVALID_MESSAGE =
+  "Token Instagram non più valido (Meta l'ha invalidato, es. dopo un cambio password). " +
+  "Generane uno nuovo dal Meta App Dashboard, aggiorna il secret IG_GRAPH_TOKEN su Supabase e riprova.";
+
 // ── Graph calls ───────────────────────────────────────────────────────────────
 
 async function graphGet(
@@ -125,9 +161,16 @@ async function graphGetUrl(url: string): Promise<any> {
   const res = await fetch(url);
 
   if (!res.ok) {
-    const err = await res.text();
+    const body = await res.text();
+    let code: number | null = null;
 
-    throw new Error(`Graph API ${res.status}: ${err}`);
+    try {
+      code = JSON.parse(body)?.error?.code ?? null;
+    } catch {
+      // body non JSON: resta code = null
+    }
+
+    throw new GraphApiError(res.status, code, body);
   }
 
   return res.json();
