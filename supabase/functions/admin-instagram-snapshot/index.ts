@@ -186,33 +186,14 @@ Deno.serve(async (req) => {
       `;
     }
 
-    // Alert calo netto: confronto con lo snapshot precedente.
-    const prev = await sql<{ followers_count: number }[]>`
-      select followers_count from instagram.account_snapshots
-      where captured_at < current_date
-      order by captured_at desc limit 1
-    `;
-
-    let alertSent = false;
-
-    if (prev[0] && account.followers_count < prev[0].followers_count) {
-      const delta = account.followers_count - prev[0].followers_count;
-
-      await sendInstagramDigest({
-        kind: "drop",
-        followers: account.followers_count,
-        delta,
-        date: new Date().toLocaleDateString("it-IT"),
-      });
-      alertSent = true;
-    }
+    // Nessun alert email sul calo: chi è sparito lo dice l'import giornaliero
+    // da Drive (Telegram) e il riepilogo mensile via email.
 
     return jsonResponse(
       {
         ok: true,
         followers: account.followers_count,
         mediaTracked: allMedia.length,
-        alertSent,
       },
       200,
       origin,
