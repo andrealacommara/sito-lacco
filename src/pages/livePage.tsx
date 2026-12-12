@@ -89,7 +89,10 @@ export default function LivePage() {
           content="Le prossime date dei concerti live di Lacco, cantante e cantautore R&B e Hip-Hop."
           name="twitter:description"
         />
-        <meta content="https://www.lacco.it/og-image.jpg" name="twitter:image" />
+        <meta
+          content="https://www.lacco.it/og-image.jpg"
+          name="twitter:image"
+        />
       </Helmet>
 
       <section className="flex flex-row text-center justify-center gap-4 py-8 md:py-10">
