@@ -24,6 +24,9 @@ verify_jwt = false
 [functions.admin-instagram-snapshot]
 verify_jwt = false
 
+[functions.admin-instagram-drive-import]
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.
