@@ -270,6 +270,7 @@ export default function InstagramSection({ session }: { session: Session }) {
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [tags, setTags] = useState<Record<string, InstagramAccountTag>>({});
   const [overrides, setOverrides] = useState<Set<string>>(new Set());
+  const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     // Sincronizza le spunte "tolto" con la verità del server a ogni fetch.
@@ -282,6 +283,12 @@ export default function InstagramSection({ session }: { session: Session }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOverrides(new Set(stats?.relationships?.overrides ?? []));
   }, [stats?.relationships?.overrides]);
+
+  useEffect(() => {
+    // Idem per gli account segnati "non disponibile".
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUnavailable(new Set(stats?.unavailableAccounts ?? []));
+  }, [stats?.unavailableAccounts]);
 
   useEffect(() => {
     // Idem per i tag manuali (username → persona/vip/pagina).
@@ -404,6 +411,42 @@ export default function InstagramSection({ session }: { session: Session }) {
 
           return next;
         });
+      }
+    },
+    [session.access_token],
+  );
+
+  // "Non disponibile": account disattivato o eliminato ("Pagina non disponibile"
+  // su Instagram). Esce da unfollower, fedeltà e churn. Serve a mano per chi non
+  // seguivi: per gli altri lo rileva già il server (spariti da entrambe le liste).
+  const toggleUnavailable = useCallback(
+    async (username: string, value: boolean) => {
+      const flip = (on: boolean) =>
+        setUnavailable((prev) => {
+          const next = new Set(prev);
+
+          if (on) next.add(username);
+          else next.delete(username);
+
+          return next;
+        });
+
+      flip(value);
+      try {
+        const res = await fetch(`${EF_BASE}/admin-instagram-mark`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ username, unavailable: value }),
+        });
+        const data = (await res.json()) as { ok?: boolean };
+
+        if (!data.ok) throw new Error();
+      } catch {
+        toast.danger("Errore nel salvataggio");
+        flip(!value);
       }
     },
     [session.access_token],
@@ -562,8 +605,10 @@ export default function InstagramSection({ session }: { session: Session }) {
           onDrop={onDrop}
           onPick={handleZip}
           onSetTag={setTag}
+          unavailable={unavailable}
           onToggleMark={toggleMark}
           onToggleOverride={toggleOverride}
+          onToggleUnavailable={toggleUnavailable}
         />
       )}
 
@@ -1641,8 +1686,10 @@ function FollowerView({
   marked,
   overrides,
   tags,
+  unavailable,
   onToggleMark,
   onToggleOverride,
+  onToggleUnavailable,
   onSetTag,
 }: {
   parsing: boolean;
@@ -1655,11 +1702,34 @@ function FollowerView({
   marked: Set<string>;
   overrides: Set<string>;
   tags: Record<string, InstagramAccountTag>;
+  unavailable: Set<string>;
   onToggleMark: (username: string, value: boolean) => void;
   onToggleOverride: (username: string, value: boolean) => void;
+  onToggleUnavailable: (username: string, value: boolean) => void;
   onSetTag: (username: string, tag: InstagramAccountTag | null) => void;
 }) {
-  const recentUnfollowers = stats?.recentUnfollowers ?? [];
+  const [showExcluded, setShowExcluded] = useState(false);
+  const allUnfollowers = useMemo(
+    () => stats?.recentUnfollowers ?? [],
+    [stats?.recentUnfollowers],
+  );
+  // Account non disponibili (disattivati/eliminati): rilevati dal server o
+  // segnati a mano. Non sono unfollow veri, quindi restano fuori da lista,
+  // fedeltà e download.
+  const recentUnfollowers = useMemo(
+    () =>
+      allUnfollowers.filter((u) => !u.vanished && !unavailable.has(u.username)),
+    [allUnfollowers, unavailable],
+  );
+  const excludedUnfollowers = allUnfollowers.filter(
+    (u) => u.vanished || unavailable.has(u.username),
+  );
+  // Unfollower che segui ancora e non hai già tolto: gli unici su cui agire.
+  const toUnfollow = new Set(
+    recentUnfollowers
+      .filter((u) => u.stillFollowing && !marked.has(u.username))
+      .map((u) => u.username),
+  ).size;
   const flow = stats?.flow ?? [];
   const changes = stats?.followingChanges;
   const relationships = stats?.relationships;
@@ -1939,7 +2009,7 @@ function FollowerView({
           </SectionCard>
         )}
 
-        {recentUnfollowers.length > 0 && (
+        {allUnfollowers.length > 0 && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -1948,10 +2018,16 @@ function FollowerView({
                 </h3>
                 <p className="text-[10px] text-default-400">
                   &quot;uscito il&quot; = data in cui l&apos;abbiamo rilevato
-                  (al caricamento dell&apos;export).
+                  (al caricamento dell&apos;export). I cambi di nome sono
+                  esclusi, come gli account non disponibili.
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {toUnfollow > 0 && (
+                  <Chip color="danger" size="sm" variant="soft">
+                    {toUnfollow} da togliere
+                  </Chip>
+                )}
                 <Button
                   className="rounded-xl"
                   size="sm"
@@ -1972,15 +2048,41 @@ function FollowerView({
             </div>
             <div className="flex flex-col">
               {recentUnfollowers.slice(0, 25).map((u) => (
-                <UserRow
+                <UnfollowerRow
                   key={`${u.username}-${u.detectedAt}`}
+                  isMarked={marked.has(u.username)}
+                  stillFollowing={u.stillFollowing}
                   sub={`uscito il ${dateFmt(u.detectedAt)}${
                     u.since ? ` · seguiva dal ${dateFmt(u.since)}` : ""
                   }`}
                   username={u.username}
+                  onToggleMark={onToggleMark}
+                  onToggleUnavailable={onToggleUnavailable}
                 />
               ))}
             </div>
+            {excludedUnfollowers.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <Button
+                  className="rounded-xl self-start"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setShowExcluded((v) => !v)}
+                >
+                  {showExcluded ? "Nascondi" : "Mostra"}{" "}
+                  {excludedUnfollowers.length} non disponibili esclusi
+                </Button>
+                {showExcluded &&
+                  excludedUnfollowers.map((u) => (
+                    <ExcludedUnfollowerRow
+                      key={`${u.username}-${u.detectedAt}`}
+                      manual={unavailable.has(u.username)}
+                      username={u.username}
+                      onUndo={onToggleUnavailable}
+                    />
+                  ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -2076,9 +2178,11 @@ function RelationshipsCard({
 
   const fans = relationships?.fans ?? [];
 
+  // I tolti non contano più tra chi non ti ricambia: il conteggio segue lo stato
+  // ottimistico, così scende appena premi "Ho smesso di seguirlo".
   const counts = {
     mutuals: mutuals.length,
-    notFollowingBack: notFollowingBack.length,
+    notFollowingBack: notFollowingBack.filter((u) => !marked.has(u)).length,
     fans: fans.length,
   };
   const users =
@@ -2092,64 +2196,58 @@ function RelationshipsCard({
   // su cui stai decidendo se togliere il follow.
   const manageable = list === "notFollowingBack";
 
+  // Nascosti dalla lista "da gestire": chi era già tolto all'ultimo fetch.
+  // Parte dalla verità del server e non dallo stato ottimistico `marked`, così
+  // un profilo appena tolto resta barrato sul posto (sparire all'istante sarebbe
+  // disorientante in una lista lunga) ed esce al prossimo caricamento. Restano
+  // consultabili (e ripristinabili) dal filtro "Tolti".
+  const serverHidden = useMemo(
+    () => new Set(serverMarked ?? []),
+    [serverMarked],
+  );
+  const pending = useMemo(
+    () => (manageable ? users.filter((u) => !serverHidden.has(u)) : users),
+    [manageable, users, serverHidden],
+  );
+
   // Default: "senza tag" solo se ci sono davvero profili da triare, altrimenti
   // "tutti". Prima saltava da solo su "persona" nascondendo vip e pagine.
   const autoFilter = useMemo(
-    () => (users.some((u) => !tags[u]) ? "none" : "all"),
-    [users, tags],
+    () => (pending.some((u) => !tags[u]) ? "none" : "all"),
+    [pending, tags],
   );
   const tagFilter = manageable ? (pickedFilter ?? autoFilter) : "all";
 
   const filtered = useMemo(() => {
-    if (tagFilter === "none") return users.filter((u) => !tags[u]);
     if (tagFilter === "eliminati") return users.filter((u) => marked.has(u));
+    if (tagFilter === "none") return pending.filter((u) => !tags[u]);
     if (
       tagFilter === "persona" ||
       tagFilter === "vip" ||
       tagFilter === "pagina"
     ) {
-      return users.filter((u) => tags[u] === tagFilter);
+      return pending.filter((u) => tags[u] === tagFilter);
     }
 
-    return users;
-    // `marked` serve solo al filtro "eliminati"; per gli altri l'ordine e il
-    // contenuto non devono cambiare quando spunti una riga.
-  }, [users, tags, tagFilter, tagFilter === "eliminati" ? marked : null]);
+    return pending;
+    // `marked` serve solo al filtro "Tolti"; per gli altri il contenuto non deve
+    // cambiare quando togli qualcuno.
+  }, [
+    users,
+    pending,
+    tags,
+    tagFilter,
+    tagFilter === "eliminati" ? marked : null,
+  ]);
 
   const listKey = `${list}|${filtered.length}|${tagFilter}`;
 
-  // Da gestire in cima (alfabetico), già tolti in fondo. L'ordine è "congelato":
-  // spuntare un nome NON lo fa saltare in fondo all'istante (sarebbe disorientante
-  // in una lista lunga), viene solo barrato sul posto — si riordina quando cambia
-  // la lista mostrata o quando arrivano dati nuovi dal server.
-  //
-  // Il congelamento parte da `serverMarked`, non dallo stato ottimistico `marked`:
-  // quest'ultimo è impostato da un effect del componente padre, che React esegue
-  // DOPO quelli dei figli, quindi qui arriverebbe sempre un giro in ritardo — è la
-  // ragione per cui al caricamento pagina i profili già spuntati non finivano mai
-  // in fondo.
-  const frozenMarked = useMemo(
-    () => new Set(serverMarked ?? []),
-    // `listKey` riordina al cambio di lista/filtro; `serverMarked` al refetch.
-    [listKey, serverMarked],
-  );
-
-  const sorted = useMemo(
-    () =>
-      [...filtered].sort((a, b) => {
-        const ma = frozenMarked.has(a);
-        const mb = frozenMarked.has(b);
-
-        if (ma !== mb) return ma ? 1 : -1;
-
-        return a.localeCompare(b);
-      }),
-    [filtered, frozenMarked],
-  );
-
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, totalPages);
-  const pageItems = sorted.slice((current - 1) * pageSize, current * pageSize);
+  const pageItems = filtered.slice(
+    (current - 1) * pageSize,
+    current * pageSize,
+  );
 
   // Torna a pagina 1 quando cambia davvero la lista mostrata, non a ogni refetch
   // delle statistiche (`users` è una nuova reference ogni volta).
@@ -2248,7 +2346,7 @@ function RelationshipsCard({
                   { key: "all", label: "Tutti" },
                   ...TAG_OPTIONS.map((t) => ({ key: t.key, label: t.label })),
                   { key: "none", label: "Senza tag" },
-                  { key: "eliminati", label: "Eliminati" },
+                  { key: "eliminati", label: "Tolti" },
                 ]}
                 selectedKey={tagFilter}
                 onSelectionChange={(key) => {
@@ -2269,9 +2367,11 @@ function RelationshipsCard({
                   ? "Segui tutti quelli che ti seguono."
                   : "Nessun profilo reciproco."}
             </p>
-          ) : sorted.length === 0 ? (
+          ) : filtered.length === 0 ? (
             <p className="text-xs text-default-400 py-4 text-center">
-              Nessun profilo con questo filtro.
+              {tagFilter === "all"
+                ? "Hai già gestito tutti i profili 🎉"
+                : "Nessun profilo con questo filtro."}
             </p>
           ) : (
             <>
@@ -2404,9 +2504,9 @@ function OverrideRow({
   );
 }
 
-// Riga della lista "Non ti ricambiano": spunta "tolto", tag manuale e la
-// correzione "ora mi segue". La riga intera toggla la spunta; username, tendina e
-// pulsante di correzione sono esclusi via `data-no-row-toggle`.
+// Riga della lista "Non ti ricambiano": spunta "tolto", "Ho smesso di seguirlo", tag
+// manuale e la correzione "ora mi segue". La riga intera toggla la spunta;
+// username, tendina e pulsanti sono esclusi via `data-no-row-toggle`.
 function ManageableRow({
   username,
   isMarked,
@@ -2428,7 +2528,7 @@ function ManageableRow({
   return (
     <div
       aria-pressed={isMarked}
-      className="flex items-center gap-3 py-2.5 px-2 -mx-2 rounded-xl border-b border-default-100 text-sm hover:bg-default-50 transition-colors cursor-pointer select-none"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 px-2 -mx-2 rounded-xl border-b border-default-100 text-sm hover:bg-default-50 transition-colors cursor-pointer select-none"
       role="button"
       tabIndex={0}
       onClick={(e) => {
@@ -2463,7 +2563,21 @@ function ManageableRow({
       >
         @{username}
       </a>
-      <div data-no-row-toggle className="shrink-0">
+      <div
+        data-no-row-toggle
+        className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto"
+      >
+        {!isMarked && (
+          <Button
+            aria-label={`Ho smesso di seguire ${username}`}
+            className="rounded-xl font-semibold"
+            size="sm"
+            variant="danger"
+            onPress={() => onToggle(username, true)}
+          >
+            Ho smesso di seguirlo
+          </Button>
+        )}
         <Button
           aria-label={`${username} ora ti segue`}
           className="rounded-xl"
@@ -2493,6 +2607,133 @@ function ManageableRow({
             )
           }
         />
+      </div>
+    </div>
+  );
+}
+
+// Riga di "Ultimi unfollower rilevati". Il nome apre il profilo: se lo segui
+// ancora e lo togli, "Ho smesso di seguirlo" lo registra (annullabile). Se il
+// profilo risulta "Pagina non disponibile", "Non disponibile" lo esclude dai
+// conteggi.
+function UnfollowerRow({
+  username,
+  sub,
+  stillFollowing,
+  isMarked,
+  onToggleMark,
+  onToggleUnavailable,
+}: {
+  username: string;
+  sub: string;
+  stillFollowing: boolean | null | undefined;
+  isMarked: boolean;
+  onToggleMark: (username: string, value: boolean) => void;
+  onToggleUnavailable: (username: string, value: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 px-2 border-b border-default-100 text-sm">
+      <div className="min-w-0 flex flex-col">
+        <a
+          className={clsx(
+            "font-medium truncate hover:underline",
+            isMarked && "line-through text-default-400",
+          )}
+          href={`https://instagram.com/${username}`}
+          rel="noreferrer"
+          target="_blank"
+        >
+          @{username}
+        </a>
+        <span className="text-xs text-default-400">
+          {sub}
+          {stillFollowing === false && !isMarked ? " · non lo segui" : ""}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
+        {isMarked ? (
+          <>
+            <span className="text-[10px] text-default-400">
+              hai smesso di seguirlo
+            </span>
+            <Button
+              aria-label={`Annulla: segui ancora ${username}`}
+              className="rounded-xl"
+              size="sm"
+              variant="outline"
+              onPress={() => onToggleMark(username, false)}
+            >
+              Annulla
+            </Button>
+          </>
+        ) : (
+          <>
+            {stillFollowing && (
+              <Button
+                aria-label={`Ho smesso di seguire ${username}`}
+                className="rounded-xl font-semibold"
+                size="sm"
+                variant="danger"
+                onPress={() => onToggleMark(username, true)}
+              >
+                Ho smesso di seguirlo
+              </Button>
+            )}
+            <Button
+              aria-label={`${username}: pagina non disponibile`}
+              className="rounded-xl"
+              size="sm"
+              variant="ghost"
+              onPress={() => onToggleUnavailable(username, true)}
+            >
+              Non disponibile
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Unfollower escluso perché l'account non è disponibile. Quelli segnati a mano
+// si possono ripristinare; quelli rilevati in automatico (spariti sia dai
+// follower sia dai seguiti nello stesso export) no, perché vengono dai dati.
+function ExcludedUnfollowerRow({
+  username,
+  manual,
+  onUndo,
+}: {
+  username: string;
+  manual: boolean;
+  onUndo: (username: string, value: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2 px-2 border-b border-default-100 text-sm text-default-400">
+      <a
+        className="min-w-0 truncate hover:underline"
+        href={`https://instagram.com/${username}`}
+        rel="noreferrer"
+        target="_blank"
+      >
+        @{username}
+      </a>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-[10px]">
+          {manual
+            ? "segnato non disponibile"
+            : "sparito anche dai seguiti · disattivato"}
+        </span>
+        {manual && (
+          <Button
+            aria-label={`Annulla: ${username} è disponibile`}
+            className="rounded-xl"
+            size="sm"
+            variant="outline"
+            onPress={() => onUndo(username, false)}
+          >
+            Annulla
+          </Button>
+        )}
       </div>
     </div>
   );

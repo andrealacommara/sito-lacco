@@ -58,22 +58,45 @@ Deno.serve(async (req) => {
       order by captured_at desc limit 1
     `;
 
+    // Gli unfollow di account non disponibili (disattivati/eliminati, rilevati
+    // in automatico o segnati a mano) non contano: vedi la vista
+    // instagram.unfollow_events_classified.
     const unfollowers30 = await sql<{ count: number }[]>`
-      select count(*)::int as count from instagram.unfollow_events
+      select count(*)::int as count from instagram.unfollow_events_classified
       where detected_at >= now() - interval '30 days'
+        and not vanished and not marked_unavailable
     `;
 
     // Più ampio del display (~25) per alimentare churn/fedeltà e i download.
+    // `still_following`: lo segui ancora nell'ultima lista "seguiti". Solo questi
+    // richiedono un'azione ("Ho smesso di seguirlo").
     const recentUnfollowers = await sql<
       {
         username: string;
         was_following_since: string | null;
         detected_at: string;
+        still_following: boolean | null;
+        vanished: boolean;
       }[]
     >`
-      select username, was_following_since, detected_at
-      from instagram.unfollow_events
-      order by detected_at desc limit 200
+      with last_following as (
+        select id from instagram.following_snapshots
+        order by captured_at desc limit 1
+      )
+      select e.username, e.was_following_since, e.detected_at, e.vanished,
+             case when (select id from last_following) is null then null
+                  else exists (
+                    select 1 from instagram.following f
+                    where f.snapshot_id = (select id from last_following)
+                      and f.username = e.username
+                  )
+             end as still_following
+      from instagram.unfollow_events_classified e
+      order by e.detected_at desc limit 200
+    `;
+
+    const unavailableRows = await sql<{ username: string }[]>`
+      select username from instagram.unavailable_accounts
     `;
 
     // Serie giornaliera guadagnati/persi (crescita scomposta), 90gg.
@@ -85,8 +108,9 @@ Deno.serve(async (req) => {
     `;
     const lostByDay = await sql<{ d: string; c: number }[]>`
       select to_char(detected_at::date, 'YYYY-MM-DD') as d, count(*)::int as c
-      from instagram.unfollow_events
+      from instagram.unfollow_events_classified
       where detected_at >= now() - interval '90 days'
+        and not vanished and not marked_unavailable
       group by 1
     `;
 
@@ -430,7 +454,10 @@ Deno.serve(async (req) => {
           username: u.username,
           since: u.was_following_since,
           detectedAt: u.detected_at,
+          stillFollowing: u.still_following,
+          vanished: u.vanished,
         })),
+        unavailableAccounts: unavailableRows.map((r) => r.username),
         tokenExpiresAt: token[0]?.token_expires_at ?? null,
       },
       200,

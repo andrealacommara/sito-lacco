@@ -172,6 +172,11 @@ Deno.serve(async (req) => {
 
     // Diff solo su export completi: da uno troncato uscirebbero centinaia di
     // falsi unfollow, permanenti e impossibili da distinguere a posteriori.
+    //
+    // Cambi di nome: l'export ha solo lo username, quindi chi si rinomina
+    // sparirebbe come unfollow e ricomparirebbe come nuovo follower. Lo si
+    // riconosce dalla data di inizio follow, identica al secondo tra il vecchio
+    // nome (sparito) e il nuovo (comparso): quelle coppie non generano eventi.
     if (prevId && reliable) {
       lost = await sql<
         { username: string; was_following_since: string | null }[]
@@ -183,6 +188,18 @@ Deno.serve(async (req) => {
           and not exists (
             select 1 from instagram.followers cur
             where cur.snapshot_id = ${newId} and cur.username = prev.username
+          )
+          and not (
+            prev.followed_you_at is not null
+            and exists (
+              select 1 from instagram.followers ren
+              where ren.snapshot_id = ${newId}
+                and ren.followed_you_at = prev.followed_you_at
+                and not exists (
+                  select 1 from instagram.followers old
+                  where old.snapshot_id = ${prevId} and old.username = ren.username
+                )
+            )
           )
         returning username, was_following_since
       `;
@@ -196,10 +213,35 @@ Deno.serve(async (req) => {
             select 1 from instagram.followers prev
             where prev.snapshot_id = ${prevId} and prev.username = cur.username
           )
+          and not (
+            cur.followed_you_at is not null
+            and exists (
+              select 1 from instagram.followers ren
+              where ren.snapshot_id = ${prevId}
+                and ren.followed_you_at = cur.followed_you_at
+                and not exists (
+                  select 1 from instagram.followers now_
+                  where now_.snapshot_id = ${newId} and now_.username = ren.username
+                )
+            )
+          )
         returning username
       `;
 
       gained = gainedRows.length;
+
+      // Fuori dal riepilogo gli account non disponibili (disattivati o già
+      // segnati a mano): non sono unfollow veri. Restano negli eventi, la vista
+      // li classifica.
+      if (lost.length > 0) {
+        const unavailable = await sql<{ username: string }[]>`
+          select username from instagram.unfollow_events_classified
+          where gone_between = ${newId} and (vanished or marked_unavailable)
+        `;
+        const skip = new Set(unavailable.map((r) => r.username));
+
+        lost = lost.filter((u) => !skip.has(u.username));
+      }
     }
 
     if (reliable) {

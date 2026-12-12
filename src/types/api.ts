@@ -135,6 +135,11 @@ export type InstagramRecentUnfollower = {
   username: string;
   since: string | null; // was_following_since
   detectedAt: string;
+  // Lo segui ancora (ultima lista "seguiti"); null se non hai mai caricato i seguiti.
+  stillFollowing?: boolean | null;
+  // Sparito nello stesso export sia dai follower sia dai seguiti: account
+  // disattivato o eliminato, non conta come unfollow.
+  vanished?: boolean;
 };
 
 // Crescita scomposta: follower guadagnati/persi per giorno.
@@ -227,6 +232,8 @@ export type InstagramStatsResponse = {
   // Follower online per ora UTC (0-23 → conteggio medio). Best-effort.
   onlineFollowers?: Record<string, number> | null;
   recentUnfollowers?: InstagramRecentUnfollower[];
+  // Segnati a mano come "non disponibile" (pagina non disponibile su Instagram).
+  unavailableAccounts?: string[];
   tokenExpiresAt?: string | null;
   error?: string;
 };
