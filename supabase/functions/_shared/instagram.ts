@@ -20,8 +20,9 @@ const HOSTS: Record<GraphSetup, { base: string; version: string }> = {
 export const TOKEN_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000; // long-lived: 60gg
 const REFRESH_THRESHOLD_MS = 10 * 24 * 60 * 60 * 1000; // rinnova se < 10gg alla scadenza
 // Quante richieste insight per-post lanciare in parallelo (lotto): bilancia
-// velocità e rate limit della Graph API.
-const MEDIA_INSIGHTS_CONCURRENCY = 4;
+// velocità e rate limit della Graph API. 10 resta molto sotto i limiti Meta
+// (uno snapshot completo fa ~80 chiamate) e dimezza i giri di rete rispetto a 4.
+const MEDIA_INSIGHTS_CONCURRENCY = 10;
 
 // I token Instagram Login iniziano per "IG" (IGAA…); quelli Facebook/unified per "EAA".
 export function tokenSetup(token: string): GraphSetup {
@@ -323,101 +324,111 @@ const ACCOUNT_ENGAGEMENT_GROUPS: string[][] = [
 // Insight account best-effort. Mai fatale: ogni blocco degrada in silenzio se il
 // metric non è disponibile (es. account < 100 follower o metric deprecato).
 // Ritorna { reach?, reach28?, engagement? } — chiavi assenti = metrica mancante.
+// I blocchi sono indipendenti: partono tutti in parallelo.
 export async function fetchAccountInsights(
   token: string,
 ): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
-
-  // Reach giornaliero (serie storica: forma values[0].value).
-  try {
-    const data = await graphGet(
-      `${await igUserId(token)}/insights`,
-      { metric: "reach", period: "day" },
-      token,
-    );
-
-    out.reach = data.data?.[0]?.values?.[0]?.value ?? null;
-  } catch {
-    // ignorato di proposito
-  }
-
-  // Reach rolling a 28 giorni.
-  try {
-    const data = await graphGet(
-      `${await igUserId(token)}/insights`,
-      { metric: "reach", period: "days_28" },
-      token,
-    );
-
-    out.reach28 = data.data?.[0]?.values?.[0]?.value ?? null;
-  } catch {
-    // ignorato di proposito
-  }
-
-  // Engagement account-level (forma total_value: entry.total_value.value).
+  const userId = await igUserId(token);
   const engagement: Record<string, number> = {};
 
-  for (const group of ACCOUNT_ENGAGEMENT_GROUPS) {
-    try {
-      const data = await graphGet(
-        `${await igUserId(token)}/insights`,
-        {
-          metric: group.join(","),
-          metric_type: "total_value",
-          period: "day",
-        },
-        token,
-      );
+  await Promise.all([
+    // Reach giornaliero (serie storica: forma values[0].value).
+    (async () => {
+      try {
+        const data = await graphGet(
+          `${userId}/insights`,
+          { metric: "reach", period: "day" },
+          token,
+        );
 
-      for (const entry of data.data ?? []) {
-        const value = entry?.total_value?.value;
-
-        if (entry?.name && typeof value === "number") {
-          engagement[entry.name] = value;
-        }
+        out.reach = data.data?.[0]?.values?.[0]?.value ?? null;
+      } catch {
+        // ignorato di proposito
       }
-    } catch {
-      // gruppo non disponibile: si perde solo questo batch, non gli altri
-    }
-  }
+    })(),
+
+    // Reach rolling a 28 giorni.
+    (async () => {
+      try {
+        const data = await graphGet(
+          `${userId}/insights`,
+          { metric: "reach", period: "days_28" },
+          token,
+        );
+
+        out.reach28 = data.data?.[0]?.values?.[0]?.value ?? null;
+      } catch {
+        // ignorato di proposito
+      }
+    })(),
+
+    // Engagement account-level (forma total_value: entry.total_value.value).
+    ...ACCOUNT_ENGAGEMENT_GROUPS.map(async (group) => {
+      try {
+        const data = await graphGet(
+          `${userId}/insights`,
+          {
+            metric: group.join(","),
+            metric_type: "total_value",
+            period: "day",
+          },
+          token,
+        );
+
+        for (const entry of data.data ?? []) {
+          const value = entry?.total_value?.value;
+
+          if (entry?.name && typeof value === "number") {
+            engagement[entry.name] = value;
+          }
+        }
+      } catch {
+        // gruppo non disponibile: si perde solo questo batch, non gli altri
+      }
+    }),
+
+    // Follower online per ora (UTC), audience-based: complementa il "quando
+    // pubblicare" che è basato solo sui post. Meta ritorna ~30 valori giornalieri
+    // (mappa ora→conteggio): ne faccio la media per ora. Best-effort.
+    (async () => {
+      try {
+        const data = await graphGet(
+          `${userId}/insights`,
+          { metric: "online_followers", period: "lifetime" },
+          token,
+        );
+        const sums: Record<string, number> = {};
+        let days = 0;
+
+        for (const v of data.data?.[0]?.values ?? []) {
+          const map = v?.value;
+
+          if (map && typeof map === "object" && Object.keys(map).length) {
+            days++;
+            for (const [hour, count] of Object.entries(map)) {
+              if (typeof count === "number") {
+                sums[hour] = (sums[hour] ?? 0) + count;
+              }
+            }
+          }
+        }
+
+        if (days > 0) {
+          const avg: Record<string, number> = {};
+
+          for (const [hour, total] of Object.entries(sums)) {
+            avg[hour] = Math.round(total / days);
+          }
+          out.onlineFollowers = avg;
+        }
+      } catch {
+        // best-effort: metric non disponibile o permesso mancante
+      }
+    })(),
+  ]);
 
   if (Object.keys(engagement).length) out.engagement = engagement;
-
-  // Follower online per ora (UTC), audience-based: complementa il "quando
-  // pubblicare" che è basato solo sui post. Meta ritorna ~30 valori giornalieri
-  // (mappa ora→conteggio): ne faccio la media per ora. Best-effort: spesso non
-  // disponibile sull'API Instagram Login.
-  try {
-    const data = await graphGet(
-      `${await igUserId(token)}/insights`,
-      { metric: "online_followers", period: "lifetime" },
-      token,
-    );
-    const sums: Record<string, number> = {};
-    let days = 0;
-
-    for (const v of data.data?.[0]?.values ?? []) {
-      const map = v?.value;
-
-      if (map && typeof map === "object" && Object.keys(map).length) {
-        days++;
-        for (const [hour, count] of Object.entries(map)) {
-          if (typeof count === "number") sums[hour] = (sums[hour] ?? 0) + count;
-        }
-      }
-    }
-
-    if (days > 0) {
-      const avg: Record<string, number> = {};
-
-      for (const [hour, total] of Object.entries(sums)) {
-        avg[hour] = Math.round(total / days);
-      }
-      out.onlineFollowers = avg;
-    }
-  } catch {
-    // best-effort: metric non disponibile o permesso mancante
-  }
 
   return out;
 }
@@ -429,36 +440,40 @@ export async function fetchFollowerDemographics(
   token: string,
 ): Promise<Record<string, Record<string, number>>> {
   const out: Record<string, Record<string, number>> = {};
+  const userId = await igUserId(token);
 
-  for (const dim of ["age", "gender", "country", "city"]) {
-    try {
-      const data = await graphGet(
-        `${await igUserId(token)}/insights`,
-        {
-          metric: "follower_demographics",
-          period: "lifetime",
-          timeframe: "last_30_days",
-          breakdown: dim,
-          metric_type: "total_value",
-        },
-        token,
-      );
+  // Le 4 dimensioni sono richieste indipendenti: in parallelo.
+  await Promise.all(
+    ["age", "gender", "country", "city"].map(async (dim) => {
+      try {
+        const data = await graphGet(
+          `${userId}/insights`,
+          {
+            metric: "follower_demographics",
+            period: "lifetime",
+            timeframe: "last_30_days",
+            breakdown: dim,
+            metric_type: "total_value",
+          },
+          token,
+        );
 
-      const results =
-        data.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
-      const map: Record<string, number> = {};
+        const results =
+          data.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
+        const map: Record<string, number> = {};
 
-      for (const r of results) {
-        const key = r.dimension_values?.[0];
+        for (const r of results) {
+          const key = r.dimension_values?.[0];
 
-        if (key != null) map[String(key)] = r.value ?? 0;
+          if (key != null) map[String(key)] = r.value ?? 0;
+        }
+
+        if (Object.keys(map).length) out[dim] = map;
+      } catch {
+        // best-effort: metric non disponibile o permesso mancante
       }
-
-      if (Object.keys(map).length) out[dim] = map;
-    } catch {
-      // best-effort: metric non disponibile o permesso mancante
-    }
-  }
+    }),
+  );
 
   return out;
 }
@@ -551,10 +566,21 @@ export async function fetchStories(token: string): Promise<MediaInsight[]> {
     return [];
   }
 
+  // Poche storie vive alla volta (24h): gli insight partono tutti in parallelo.
+  const items: {
+    id: string;
+    permalink?: string;
+    timestamp?: string;
+    thumbnail_url?: string;
+    media_url?: string;
+  }[] = list.data ?? [];
+  const insightsAll = await Promise.all(
+    items.map((s) => fetchStoryInsights(s.id, token)),
+  );
   const stories: MediaInsight[] = [];
 
-  for (const s of list.data ?? []) {
-    const insights = await fetchStoryInsights(s.id, token);
+  items.forEach((s, i) => {
+    const insights = insightsAll[i];
 
     stories.push({
       ig_media_id: s.id,
@@ -572,7 +598,7 @@ export async function fetchStories(token: string): Promise<MediaInsight[]> {
       media_url: s.media_url ?? null,
       insights,
     });
-  }
+  });
 
   return stories;
 }
