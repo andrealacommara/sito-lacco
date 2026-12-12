@@ -693,7 +693,7 @@ export default function AdminPage() {
         <meta content="noindex, nofollow" name="robots" />
       </Helmet>
       <div className="py-8">
-        <div className="max-w-4xl mx-auto mb-2 flex flex-wrap items-start justify-end gap-2">
+        <div className="max-w-4xl mx-auto mb-2 flex flex-wrap items-center justify-end gap-2">
           <MfaSetup />
           <Button
             className="rounded-xl"

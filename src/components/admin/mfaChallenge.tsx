@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Button, Input, Label, Spinner, TextField, toast } from "@heroui/react";
+import { Button, Spinner, toast } from "@heroui/react";
 
+import ShieldIcon from "@/assets/icons/shield.svg?react";
+import MfaCodeInput from "@/components/admin/mfaCodeInput";
 import { supabase } from "@/lib/supabase";
 
 // ====== MFA CHALLENGE ====== //
@@ -12,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 export default function MfaChallenge() {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [invalid, setInvalid] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -22,67 +25,69 @@ export default function MfaChallenge() {
     });
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!factorId || !/^\d{6}$/.test(code)) {
-      toast.danger("Inserisci il codice a 6 cifre");
-
-      return;
-    }
+  const verify = async (value: string) => {
+    if (!factorId || !/^\d{6}$/.test(value) || loading) return;
     setLoading(true);
     const { error } = await supabase.auth.mfa.challengeAndVerify({
       factorId,
-      code,
+      code: value,
     });
 
     setLoading(false);
     if (error) {
       setCode("");
-      toast.danger("Codice non valido");
+      setInvalid(true);
+      toast.danger("Codice non valido, riprova");
     }
   };
 
   return (
-    <div className="flex items-center justify-center min-h-[70vh]">
+    <div className="flex items-center justify-center min-h-[70vh] px-4">
       <form
-        className="flex flex-col items-center gap-4 w-full max-w-xs text-center"
-        onSubmit={handleSubmit}
+        className="flex w-full max-w-sm flex-col items-center gap-6 rounded-3xl border border-default-200 bg-default-50 px-6 py-8 text-center sm:px-8"
+        onSubmit={(e) => {
+          e.preventDefault();
+          verify(code);
+        }}
       >
-        <h1 className="text-xl font-semibold">Verifica in due passaggi</h1>
-        <p className="text-default-500 text-sm">
-          Inserisci il codice generato dalla tua app di autenticazione.
-        </p>
-        <TextField
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-danger/10 text-danger">
+          <ShieldIcon aria-hidden className="size-6" />
+        </span>
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-xl font-semibold">Verifica in due passaggi</h1>
+          <p className="text-sm text-default-500">
+            Inserisci il codice a 6 cifre della tua app di autenticazione.
+          </p>
+        </div>
+        <MfaCodeInput
           autoFocus
-          className="w-full flex flex-col gap-1.5"
-          type="text"
-          value={code}
-          onChange={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
-        >
-          <Label>Codice</Label>
-          <Input
-            autoComplete="one-time-code"
-            className="text-center tracking-[0.5em]"
-            inputMode="numeric"
-            placeholder="000000"
-          />
-        </TextField>
-        <Button
-          className="rounded-xl w-full"
           isDisabled={loading || !factorId}
-          type="submit"
-          variant="danger"
-        >
-          {loading ? <Spinner size="sm" /> : "Verifica"}
-        </Button>
-        <Button
-          className="rounded-xl"
-          size="sm"
-          variant="ghost"
-          onPress={() => supabase.auth.signOut()}
-        >
-          Esci
-        </Button>
+          isInvalid={invalid}
+          value={code}
+          onChange={(v) => {
+            setCode(v);
+            setInvalid(false);
+          }}
+          onComplete={verify}
+        />
+        <div className="flex w-full flex-col gap-2">
+          <Button
+            className="w-full rounded-xl"
+            isDisabled={loading || !factorId || code.length !== 6}
+            type="submit"
+            variant="danger"
+          >
+            {loading ? <Spinner size="sm" /> : "Verifica"}
+          </Button>
+          <Button
+            className="w-full rounded-xl"
+            size="sm"
+            variant="ghost"
+            onPress={() => supabase.auth.signOut()}
+          >
+            Esci
+          </Button>
+        </div>
       </form>
     </div>
   );
