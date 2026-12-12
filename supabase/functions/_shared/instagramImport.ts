@@ -1,11 +1,11 @@
 import type postgres from "https://esm.sh/postgres@3.4.5";
 
-import { sendInstagramDigest } from "./email.ts";
 import { isExportReliable, normalizeUsername } from "./instagram.ts";
+import { notifyUnfollowers } from "./instagramNotify.ts";
 
 // Import di un export follower/seguiti GIÀ parsato: crea un nuovo
 // follower_snapshot accoppiato al relativo following_snapshot, fa il diff col
-// precedente, scrive unfollow/follow events e notifica gli unfollower via email.
+// precedente, scrive unfollow/follow events e notifica gli unfollower.
 // Unica implementazione, condivisa dal caricamento manuale in /admin
 // (admin-instagram-export) e dall'import automatico da Google Drive
 // (admin-instagram-drive-import).
@@ -247,16 +247,15 @@ export async function importExport(
   const fmt = (d: string | null) =>
     d ? new Date(d).toLocaleDateString("it-IT") : null;
 
+  // Notifica solo se si è perso qualcuno: Telegram, con l'email come ripiego.
   if (lost.length > 0) {
-    await sendInstagramDigest({
-      kind: "unfollowers",
-      date: new Date().toLocaleDateString("it-IT"),
-      gained,
-      lost: lost.map((u) => ({
+    await notifyUnfollowers(
+      lost.map((u) => ({
         username: u.username,
         since: fmt(u.was_following_since),
       })),
-    });
+      gained,
+    );
   }
 
   return {
