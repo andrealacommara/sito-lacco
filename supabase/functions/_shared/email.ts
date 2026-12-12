@@ -252,7 +252,9 @@ export type InstagramDigestData =
       lost: { username: string; since: string | null }[];
     }
   | { kind: "reminder" }
-  | { kind: "token" };
+  | { kind: "token" }
+  | { kind: "export_renewal"; daysLeft: number; expiresOn: string }
+  | { kind: "export_stale"; days: number; lastDate: string };
 
 const IG_DOWNLOAD_URL =
   "https://accountscenter.instagram.com/info_and_permissions/dyi/";
@@ -285,6 +287,42 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
         <a href="${adminUrl}" style="color:#c20e4d;">/admin</a> per aggiornare il diff degli unfollower.
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Richiedi l'export")}
+    `,
+      { transactional: true },
+    );
+  }
+
+  if (data.kind === "export_renewal") {
+    return baseTemplate(
+      `
+      <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">Export Instagram in scadenza ⏳</p>
+      <p style="margin:0 0 8px;font-size:16px;color:#333;line-height:1.6;">
+        L'export giornaliero programmato su Google Drive scade il <strong>${data.expiresOn}</strong>
+        (tra ${data.daysLeft} ${data.daysLeft === 1 ? "giorno" : "giorni"}). Dopo quella data gli unfollower non vengono più rilevati.
+      </p>
+      <p style="margin:0;font-size:15px;color:#555;line-height:1.6;">
+        Crea una nuova esportazione programmata (Google Drive, giornaliera, "Follower e seguiti",
+        intervallo "Sempre", JSON), poi aggiorna la data di scadenza in <code>instagram.app_config</code>.
+      </p>
+      ${igButton(IG_DOWNLOAD_URL, "Rinnova l'export")}
+    `,
+      { transactional: true },
+    );
+  }
+
+  if (data.kind === "export_stale") {
+    return baseTemplate(
+      `
+      <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">Nessun export Instagram da ${data.days} giorni ⚠️</p>
+      <p style="margin:0 0 8px;font-size:16px;color:#333;line-height:1.6;">
+        L'ultimo export arrivato da Google Drive è del <strong>${data.lastDate}</strong>.
+        Nel frattempo gli unfollower non vengono rilevati.
+      </p>
+      <p style="margin:0;font-size:15px;color:#555;line-height:1.6;">
+        Controlla che l'esportazione programmata sia ancora attiva nel Centro gestione account
+        di Meta e che l'Apps Script stia spostando le cartelle <code>meta-…</code>.
+      </p>
+      ${igButton(IG_DOWNLOAD_URL, "Apri le esportazioni")}
     `,
       { transactional: true },
     );
@@ -359,11 +397,15 @@ export async function sendInstagramDigest(
   const subject =
     data.kind === "reminder"
       ? "[IG] Promemoria: carica l'export"
-      : data.kind === "token"
-        ? "[IG] Token scaduto: snapshot fermi"
-        : data.kind === "drop"
-          ? `[IG] Calo follower (${data.delta})`
-          : `[IG] ${data.lost.length} unfollower dal ${data.date}`;
+      : data.kind === "export_renewal"
+        ? `[IG] L'export programmato scade tra ${data.daysLeft} giorni`
+        : data.kind === "export_stale"
+          ? `[IG] Nessun export da ${data.days} giorni`
+          : data.kind === "token"
+            ? "[IG] Token scaduto: snapshot fermi"
+            : data.kind === "drop"
+              ? `[IG] Calo follower (${data.delta})`
+              : `[IG] ${data.lost.length} unfollower dal ${data.date}`;
 
   await resendSend({
     to: adminEmail,
