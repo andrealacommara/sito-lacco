@@ -73,6 +73,29 @@ RewriteRule ^ index.html [L]
   AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml application/xml
 </IfModule>
 
+# ====================== SECURITY HEADERS ======================
+# Aruba serve file statici: questi header sono l'unico posto dove impostarli.
+#
+# CSP: gli script eseguibili sono solo quelli del sito ('self') più lo script
+# inline di bootstrap del tema in index.html, ammesso per hash. Il segnaposto
+# degli hash (in script-src) viene sostituito in dist/.htaccess da
+# scripts/generate-csp.mjs (postbuild), che calcola gli hash dagli HTML
+# prerenderizzati: modificare lo script inline non richiede di toccare questo file.
+#  - connect-src: solo Supabase (Edge Functions, Auth, Storage).
+#  - img-src https:: copertine Spotify, CDN Instagram (host variabili), Storage.
+#  - frame-src: embed Spotify e YouTube (nocookie).
+#  - style-src 'unsafe-inline': stili inline di React/Framer Motion/HeroUI.
+#  - frame-ancestors 'none' + X-Frame-Options: niente clickjacking (anche su /admin).
+
+<IfModule mod_headers.c>
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' __CSP_SCRIPT_HASHES__; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://hnjsfwhtnntjzpwzxgut.supabase.co; frame-src https://open.spotify.com https://www.youtube-nocookie.com; media-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+Header always set X-Frame-Options "DENY"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
 # ====================== CACHE CONTROL ======================
 
 # --- 1) HTML must NEVER be cached ---
