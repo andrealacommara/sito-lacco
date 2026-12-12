@@ -22,7 +22,8 @@ import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
 // Import automatico degli export Instagram consegnati da Meta su Google Drive.
 //
 // Meta crea ogni giorno una cartella `meta-AAAA-Mes-GG-…` nella radice del Drive
-// dell'admin; un Apps Script nel suo account la sposta nella cartella condivisa
+// dell'admin (dentro: instagram-<utente>-…/connections/followers_and_following/
+// con i JSON già estratti); un Apps Script nel suo account la sposta nella cartella condivisa
 // in sola lettura con il service account (IG_DRIVE_FOLDER_ID). Qui:
 //   - default: importa gli export nuovi della cartella, dal più vecchio, con la
 //     STESSA logica del caricamento manuale (`importExport`), email compresa;
@@ -42,6 +43,10 @@ const MAX_IMPORTS_PER_RUN = 3;
 // Meta carica i file uno alla volta: una cartella senza follower più giovane di
 // così si ritenta al giro successivo invece di essere scartata.
 const INCOMPLETE_GRACE_MS = 24 * 60 * 60 * 1000;
+// Meta carica i file della cartella uno alla volta (decine di secondi): un export
+// più giovane di così si lascia al giro successivo, per non importare una lista
+// a metà.
+const MIN_AGE_MS = 30 * 60 * 1000;
 const MAX_ZIP_BYTES = 100 * 1024 * 1024;
 
 const RENEWAL_REMINDER_DAYS = [30, 7, 1];
@@ -118,6 +123,11 @@ async function runImport(sql: Db) {
   }[] = [];
 
   for (const unit of pending.slice(0, MAX_IMPORTS_PER_RUN)) {
+    if (Date.now() - new Date(unit.createdTime).getTime() < MIN_AGE_MS) {
+      results.push({ name: unit.name, status: "too-recent" });
+      break;
+    }
+
     // Un export più vecchio dell'ultimo snapshot (es. dopo un caricamento
     // manuale) farebbe un diff all'indietro: lo si salta.
     const latest = await sql<{ captured_at: Date }[]>`
