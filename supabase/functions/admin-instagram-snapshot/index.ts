@@ -51,17 +51,21 @@ async function authorized(
 }
 
 // Tutte le letture Graph di uno snapshot. fetchAccount è la prima e l'unica che
-// propaga gli errori (le altre sono best-effort): un token invalido emerge qui.
+// propaga gli errori di token (le altre sono best-effort): un token invalido
+// emerge qui, prima di lanciare il resto. Le letture successive sono
+// indipendenti e partono in parallelo.
 async function collect(token: string) {
   const account = await fetchAccount(token);
-  const insights = await fetchAccountInsights(token);
-  const demographics = await fetchFollowerDemographics(token);
-
-  if (Object.keys(demographics).length) insights.demographics = demographics;
-  const media = await fetchRecentMedia(token);
   // Storie vive ora (best-effort): convivono coi post in media_insights,
   // distinte da media_type = 'STORY'.
-  const stories = await fetchStories(token);
+  const [insights, demographics, media, stories] = await Promise.all([
+    fetchAccountInsights(token),
+    fetchFollowerDemographics(token),
+    fetchRecentMedia(token),
+    fetchStories(token),
+  ]);
+
+  if (Object.keys(demographics).length) insights.demographics = demographics;
 
   return { account, insights, allMedia: [...media, ...stories] };
 }
@@ -150,19 +154,28 @@ Deno.serve(async (req) => {
             insights        = excluded.insights
     `;
 
-    // Report post + storie (serie storica, idempotente per giorno).
-    for (const m of allMedia) {
+    // Report post + storie (serie storica, idempotente per giorno). Un solo
+    // statement per tutti i media (jsonb_to_recordset) invece di un insert per
+    // riga: ogni round-trip sul pooler costa. Dedup per ig_media_id perché
+    // ON CONFLICT non può toccare due volte la stessa riga nello stesso statement.
+    const rows = [...new Map(allMedia.map((m) => [m.ig_media_id, m])).values()];
+
+    if (rows.length) {
       await sql`
         insert into instagram.media_insights
           (ig_media_id, captured_at, media_type, permalink, caption, posted_at,
            likes, comments, saves, shares, reach, views,
            thumbnail_url, media_url, insights)
-        values
-          (${m.ig_media_id}, current_date, ${m.media_type}, ${m.permalink},
-           ${m.caption}, ${m.posted_at}, ${m.likes}, ${m.comments}, ${m.saves},
-           ${m.shares}, ${m.reach}, ${m.views},
-           ${m.thumbnail_url}, ${m.media_url},
-           ${m.insights ? sql.json(m.insights) : null})
+        select
+          r.ig_media_id, current_date, r.media_type, r.permalink, r.caption,
+          r.posted_at, r.likes, r.comments, r.saves, r.shares, r.reach, r.views,
+          r.thumbnail_url, r.media_url, r.insights
+        from jsonb_to_recordset(${sql.json(rows)}) as r(
+          ig_media_id text, media_type text, permalink text, caption text,
+          posted_at timestamptz, likes int, comments int, saves int, shares int,
+          reach int, views int, thumbnail_url text, media_url text,
+          insights jsonb
+        )
         on conflict (ig_media_id, captured_at) do update
           set likes = excluded.likes, comments = excluded.comments,
               saves = excluded.saves, shares = excluded.shares,
