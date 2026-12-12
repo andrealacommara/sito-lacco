@@ -42,7 +42,10 @@ export default function NewsletterPage() {
           content="Iscriviti per ricevere aggiornamenti su nuove uscite, date live e novità da Lacco."
           name="twitter:description"
         />
-        <meta content="https://www.lacco.it/og-image.jpg" name="twitter:image" />
+        <meta
+          content="https://www.lacco.it/og-image.jpg"
+          name="twitter:image"
+        />
       </Helmet>
       <div className="flex flex-col items-center justify-center gap-4 py-8 md:py-10 mx-auto w-full max-w-4xl px-4">
         <div className="w-full max-w-md mx-auto text-center">

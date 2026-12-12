@@ -62,7 +62,11 @@ export default function HomePage() {
         <meta content="index, follow" name="robots" />
         <link href="https://www.lacco.it" rel="canonical" />
         <link href="https://www.lacco.it" hrefLang="it" rel="alternate" />
-        <link href="https://www.lacco.it" hrefLang="x-default" rel="alternate" />
+        <link
+          href="https://www.lacco.it"
+          hrefLang="x-default"
+          rel="alternate"
+        />
 
         {/* Open Graph */}
         <meta content="profile" property="og:type" />
@@ -84,7 +88,10 @@ export default function HomePage() {
           content="Lacco è un cantante e cantautore Pop, R&B e Hip-Hop. Per chi sente più di quanto riesca a dire."
           name="twitter:description"
         />
-        <meta content="https://www.lacco.it/og-image.jpg" name="twitter:image" />
+        <meta
+          content="https://www.lacco.it/og-image.jpg"
+          name="twitter:image"
+        />
 
         {/* Structured data */}
         <script type="application/ld+json">
