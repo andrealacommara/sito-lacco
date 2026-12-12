@@ -26,7 +26,31 @@ export async function verifyAdmin(req: Request): Promise<boolean> {
 
   if (error || !user || user.email !== adminEmail) return false;
 
+  // MFA: appena esiste un fattore verificato (TOTP), la sola email non basta
+  // più e serve una sessione `aal2`. Senza fattori il login resta col solo
+  // magic link, così l'attivazione dalla dashboard non chiude fuori nessuno.
+  const hasVerifiedFactor = (user.factors ?? []).some(
+    (f) => f.status === "verified",
+  );
+
+  if (hasVerifiedFactor && tokenAal(token) !== "aal2") return false;
+
   return true;
+}
+
+// Il token è già stato validato da GoTrue (`getUser`): qui si legge solo il
+// claim `aal` dal payload, senza riverificare la firma.
+function tokenAal(token: string): string | null {
+  try {
+    const payload = token.split(".")[1] ?? "";
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const claims = JSON.parse(atob(padded)) as { aal?: unknown };
+
+    return typeof claims.aal === "string" ? claims.aal : null;
+  } catch {
+    return null;
+  }
 }
 
 // Budget speso SOLO sui tentativi falliti: l'admin autenticato non paga mai una

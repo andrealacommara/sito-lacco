@@ -36,11 +36,13 @@ import RichTextEditor from "@/components/richTextEditor";
 import TemplateStudio from "@/components/admin/templateStudio";
 import InstagramSection from "@/components/admin/instagramSection";
 import AdminSelect from "@/components/admin/adminSelect";
+import MfaChallenge from "@/components/admin/mfaChallenge";
+import MfaSetup from "@/components/admin/mfaSetup";
 import DefaultLayout from "@/layouts/default";
 import { supabase, EF_BASE } from "@/lib/supabase";
 import { broadcastEmailHtml } from "@/emails/templates";
 
-type View = "login" | "check-email" | "dashboard";
+type View = "login" | "check-email" | "mfa" | "dashboard";
 type Section = "newsletter" | "template" | "instagram";
 type Tab = "subscribers" | "broadcast" | "individuale";
 type FilterStatus = "" | "confirmed" | "unsubscribed" | "bounced";
@@ -131,18 +133,34 @@ export default function AdminPage() {
   // ── Auth ────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
+    // Con un fattore TOTP verificato la sessione del magic link è solo `aal1`:
+    // prima della dashboard serve il codice (vista "mfa").
+    const resolveView = async (s: Session | null) => {
+      if (!s) {
+        setView("login");
+
+        return;
+      }
+      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const needsMfa =
+        data?.nextLevel === "aal2" && data.currentLevel !== "aal2";
+
+      setView(needsMfa ? "mfa" : "dashboard");
+    };
+
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       if (s) {
         setSession(s);
-        setView("dashboard");
+        resolveView(s);
       }
     });
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
-      if (s) setView("dashboard");
-      else setView("login");
+      // Niente chiamate auth sincrone dentro il callback (rischio deadlock in
+      // supabase-js): si rimanda al tick successivo.
+      setTimeout(() => resolveView(s), 0);
     });
 
     return () => subscription.unsubscribe();
@@ -649,6 +667,18 @@ export default function AdminPage() {
     );
   }
 
+  if (view === "mfa") {
+    return (
+      <DefaultLayout>
+        <Helmet>
+          <title>Admin | Lacco</title>
+          <meta content="noindex, nofollow" name="robots" />
+        </Helmet>
+        <MfaChallenge />
+      </DefaultLayout>
+    );
+  }
+
   // ── Dashboard ────────────────────────────────────────────────────────────────
 
   const composerValid =
@@ -663,7 +693,8 @@ export default function AdminPage() {
         <meta content="noindex, nofollow" name="robots" />
       </Helmet>
       <div className="py-8">
-        <div className="max-w-4xl mx-auto mb-2 flex justify-end">
+        <div className="max-w-4xl mx-auto mb-2 flex flex-wrap items-start justify-end gap-2">
+          <MfaSetup />
           <Button
             className="rounded-xl"
             size="sm"
@@ -1309,8 +1340,11 @@ export default function AdminPage() {
                             </button>
                           </div>
                         </div>
+                        {/* sandbox vuoto: niente script né accesso all'origin
+                            del sito per l'HTML dell'anteprima. */}
                         <iframe
                           className="w-full h-90 sm:h-130 rounded-lg border border-default-200"
+                          sandbox=""
                           srcDoc={buildBroadcastHtml(
                             true,
                             previewDark ? "dark" : "light",
