@@ -19,6 +19,9 @@
   },
   "dependencies": {
     "@heroui/react": "^3.2.8",
+    "@internationalized/date": "^3.12.4",
+    "@react-aria/ssr": "^3.10.1",
+    "@react-aria/utils": "^3.34.1",
     "@react-aria/visually-hidden": "^3.9.1",
     "@react-hook/media-query": "^1.1.1",
     "@supabase/supabase-js": "^2.120.0",
@@ -31,6 +34,7 @@
     "framer-motion": "^12.42.2",
     "jszip": "^3.10.2",
     "react": "^19.3.1",
+    "react-aria": "^3.54.0",
     "react-aria-components": "^1.23.0",
     "react-dom": "^19.3.1",
     "react-helmet-async": "^3.2.0",
