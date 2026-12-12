@@ -28,7 +28,7 @@ export default defineConfig(async () => {
 
             try {
               const manifestPath = path.resolve(
-                __dirname,
+                import.meta.dirname,
                 "dist/.vite/manifest.json",
               );
 
