@@ -23,10 +23,11 @@ import { recentPrivateChats, sendTelegram } from "../_shared/telegram.ts";
 
 // Import automatico degli export Instagram consegnati da Meta su Google Drive.
 //
-// Meta crea ogni giorno una cartella `meta-AAAA-Mes-GG-…` nella radice del Drive
-// dell'admin (dentro: instagram-<utente>-…/connections/followers_and_following/
-// con i JSON già estratti); un Apps Script nel suo account la sposta nella cartella condivisa
-// in sola lettura con il service account (IG_DRIVE_FOLDER_ID). Qui:
+// Meta crea una cartella `meta-AAAA-Mes-GG-…` nella radice del Drive dell'admin e
+// ci aggiunge ogni giorno una sottocartella instagram-<utente>-AAAA-MM-GG-…/
+// (connections/followers_and_following/ con i JSON già estratti); un Apps Script
+// nel suo account la sposta nella cartella condivisa in sola lettura con il
+// service account (IG_DRIVE_FOLDER_ID). Ogni sottocartella è un export. Qui:
 //   - default: importa gli export nuovi della cartella, dal più vecchio, con la
 //     STESSA logica del caricamento manuale (`importExport`), email compresa;
 //   - ?task=checks (una volta al giorno): promemoria di rinnovo dell'export
@@ -87,6 +88,35 @@ async function exportEntries(
   return entries;
 }
 
+// Meta non crea una cartella `meta-…` nuova per ogni export: riusa la stessa e
+// ci aggiunge ogni giorno una sottocartella `instagram-<utente>-AAAA-MM-GG-…`.
+// L'unità da importare è quindi la sottocartella `instagram-*`; una cartella
+// senza sottocartelle `instagram-*` (o uno ZIP) resta un export unico.
+async function exportUnits(
+  token: string,
+  folderId: string,
+): Promise<DriveFile[]> {
+  const units: DriveFile[] = [];
+
+  for (const f of await listChildren(token, folderId)) {
+    if (f.mimeType === FOLDER_MIME) {
+      const daily = (await listChildren(token, f.id)).filter(
+        (c) => c.mimeType === FOLDER_MIME && /^instagram-/i.test(c.name),
+      );
+
+      units.push(...(daily.length > 0 ? daily : [f]));
+    } else if (/\.zip$/i.test(f.name)) {
+      units.push(f);
+    }
+  }
+
+  // Dal più vecchio: l'ordine cronologico conta per il diff.
+  return units.sort(
+    (a, b) =>
+      new Date(a.createdTime).getTime() - new Date(b.createdTime).getTime(),
+  );
+}
+
 async function record(
   sql: Db,
   unit: DriveFile,
@@ -110,9 +140,7 @@ async function runImport(sql: Db) {
   if (!folderId) throw new Error("IG_DRIVE_FOLDER_ID not set");
 
   const token = await getDriveAccessToken();
-  const units = (await listChildren(token, folderId)).filter(
-    (f) => f.mimeType === FOLDER_MIME || /\.zip$/i.test(f.name),
-  );
+  const units = await exportUnits(token, folderId);
 
   const done = await sql<{ drive_id: string }[]>`
     select drive_id from instagram.drive_imports
