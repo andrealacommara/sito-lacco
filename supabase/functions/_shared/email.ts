@@ -314,11 +314,11 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       `
       <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">Export Instagram in scadenza ⏳</p>
       <p style="margin:0 0 8px;font-size:16px;color:#333;line-height:1.6;">
-        L'export giornaliero programmato su Google Drive scade il <strong>${data.expiresOn}</strong>
+        L'export giornaliero programmato su Dropbox scade il <strong>${data.expiresOn}</strong>
         (tra ${data.daysLeft} ${data.daysLeft === 1 ? "giorno" : "giorni"}). Dopo quella data gli unfollower non vengono più rilevati.
       </p>
       <p style="margin:0;font-size:15px;color:#555;line-height:1.6;">
-        Crea una nuova esportazione programmata (Google Drive, giornaliera, "Follower e seguiti",
+        Crea una nuova esportazione programmata (Dropbox, giornaliera, "Follower e seguiti",
         intervallo "Sempre", JSON), poi aggiorna la data di scadenza in <code>instagram.app_config</code>.
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Rinnova l'export")}
@@ -332,12 +332,12 @@ export function instagramDigestHtml(data: InstagramDigestData): string {
       `
       <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#111;">Nessun export Instagram da ${data.days} giorni ⚠️</p>
       <p style="margin:0 0 8px;font-size:16px;color:#333;line-height:1.6;">
-        L'ultimo export arrivato da Google Drive è del <strong>${data.lastDate}</strong>.
+        L'ultimo export completo (con i follower) arrivato su Dropbox è del <strong>${data.lastDate}</strong>.
         Nel frattempo gli unfollower non vengono rilevati.
       </p>
       <p style="margin:0;font-size:15px;color:#555;line-height:1.6;">
         Controlla che l'esportazione programmata sia ancora attiva nel Centro gestione account
-        di Meta e che l'Apps Script stia spostando le cartelle <code>meta-…</code>.
+        di Meta e che stia ancora scrivendo su Dropbox.
       </p>
       ${igButton(IG_DOWNLOAD_URL, "Apri le esportazioni")}
     `,
