@@ -4,12 +4,10 @@ import { getSql } from "../_shared/db.ts";
 import { sendInstagramDigest } from "../_shared/email.ts";
 import {
   downloadFile,
-  type DriveFile,
-  FOLDER_MIME,
-  getDriveAccessToken,
-  listChildren,
-  listFilesRecursive,
-} from "../_shared/googleDrive.ts";
+  type ExportUnit,
+  getDropboxAccessToken,
+  listExportUnits,
+} from "../_shared/dropbox.ts";
 import {
   type ExportEntry,
   isCandidatePath,
@@ -21,13 +19,16 @@ import { unfollowersTelegramHtml } from "../_shared/instagramNotify.ts";
 import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
 import { recentPrivateChats, sendTelegram } from "../_shared/telegram.ts";
 
-// Import automatico degli export Instagram consegnati da Meta su Google Drive.
+// Import automatico degli export Instagram consegnati da Meta su Dropbox.
 //
-// Meta crea una cartella `meta-AAAA-Mes-GG-…` nella radice del Drive dell'admin e
-// ci aggiunge ogni giorno una sottocartella instagram-<utente>-AAAA-MM-GG-…/
-// (connections/followers_and_following/ con i JSON già estratti); un Apps Script
-// nel suo account la sposta nella cartella condivisa in sola lettura con il
-// service account (IG_DRIVE_FOLDER_ID). Ogni sottocartella è un export. Qui:
+// Meta crea una cartella `meta-AAAA-Mes-GG-…` e ci aggiunge a ogni export una
+// sottocartella instagram-<utente>-AAAA-MM-GG-…/ (connections/
+// followers_and_following/ con i JSON già estratti). Ogni sottocartella è un
+// export. Il Dropbox è dedicato a questo: si legge tutto (o IG_DROPBOX_PATH).
+// Gli export programmati dopo il primo sono incrementali e spesso NON hanno il
+// file dei follower: quelli si registrano come `empty` senza bloccare la coda.
+// Il nome della funzione resta "drive-import" per non toccare i job pg_cron.
+// Qui:
 //   - default: importa gli export nuovi della cartella, dal più vecchio, con la
 //     STESSA logica del caricamento manuale (`importExport`), email compresa;
 //   - ?task=checks (una volta al giorno): promemoria di rinnovo dell'export
@@ -46,12 +47,9 @@ const RULES: RateLimitRule[] = [
 // Export per esecuzione: recupera un arretrato di qualche giorno senza
 // rischiare il timeout della funzione.
 const MAX_IMPORTS_PER_RUN = 3;
-// Meta carica i file uno alla volta: una cartella senza follower più giovane di
-// così si ritenta al giro successivo invece di essere scartata.
-const INCOMPLETE_GRACE_MS = 24 * 60 * 60 * 1000;
 // Meta carica i file della cartella uno alla volta (decine di secondi): un export
-// più giovane di così si lascia al giro successivo, per non importare una lista
-// a metà.
+// con un caricamento più recente di così si lascia al giro successivo, per non
+// importare una lista a metà.
 const MIN_AGE_MS = 30 * 60 * 1000;
 const MAX_ZIP_BYTES = 100 * 1024 * 1024;
 
@@ -64,17 +62,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // File di un export (cartella o ZIP singolo) come elenco astratto per il parser.
 async function exportEntries(
   token: string,
-  unit: DriveFile,
+  unit: ExportUnit,
 ): Promise<ExportEntry[]> {
-  const files =
-    unit.mimeType === FOLDER_MIME
-      ? await listFilesRecursive(token, unit.id)
-      : [{ ...unit, path: unit.name }];
   const entries: ExportEntry[] = [];
 
-  for (const f of files) {
-    if (/\.zip$/i.test(f.name)) {
-      if (Number(f.size ?? 0) > MAX_ZIP_BYTES) continue;
+  for (const f of unit.files) {
+    if (/\.zip$/i.test(f.path)) {
+      if (f.size > MAX_ZIP_BYTES) continue;
       entries.push(...(await zipEntries(await downloadFile(token, f.id))));
     } else if (isCandidatePath(f.path)) {
       entries.push({
@@ -88,38 +82,10 @@ async function exportEntries(
   return entries;
 }
 
-// Meta non crea una cartella `meta-…` nuova per ogni export: riusa la stessa e
-// ci aggiunge ogni giorno una sottocartella `instagram-<utente>-AAAA-MM-GG-…`.
-// L'unità da importare è quindi la sottocartella `instagram-*`; una cartella
-// senza sottocartelle `instagram-*` (o uno ZIP) resta un export unico.
-async function exportUnits(
-  token: string,
-  folderId: string,
-): Promise<DriveFile[]> {
-  const units: DriveFile[] = [];
-
-  for (const f of await listChildren(token, folderId)) {
-    if (f.mimeType === FOLDER_MIME) {
-      const daily = (await listChildren(token, f.id)).filter(
-        (c) => c.mimeType === FOLDER_MIME && /^instagram-/i.test(c.name),
-      );
-
-      units.push(...(daily.length > 0 ? daily : [f]));
-    } else if (/\.zip$/i.test(f.name)) {
-      units.push(f);
-    }
-  }
-
-  // Dal più vecchio: l'ordine cronologico conta per il diff.
-  return units.sort(
-    (a, b) =>
-      new Date(a.createdTime).getTime() - new Date(b.createdTime).getTime(),
-  );
-}
-
+// La tabella si chiama ancora drive_imports: `drive_id` contiene l'id Dropbox.
 async function record(
   sql: Db,
-  unit: DriveFile,
+  unit: ExportUnit,
   status: "imported" | "empty" | "older",
   snapshotId: number | null = null,
   unfollowers: number | null = null,
@@ -128,19 +94,15 @@ async function record(
     insert into instagram.drive_imports
       (drive_id, name, exported_at, status, snapshot_id, unfollowers)
     values
-      (${unit.id}, ${unit.name}, ${unit.createdTime}, ${status},
+      (${unit.id}, ${unit.name}, ${unit.exportedAt}, ${status},
        ${snapshotId}, ${unfollowers})
     on conflict (drive_id) do nothing
   `;
 }
 
 async function runImport(sql: Db) {
-  const folderId = Deno.env.get("IG_DRIVE_FOLDER_ID");
-
-  if (!folderId) throw new Error("IG_DRIVE_FOLDER_ID not set");
-
-  const token = await getDriveAccessToken();
-  const units = await exportUnits(token, folderId);
+  const token = await getDropboxAccessToken();
+  const units = await listExportUnits(token);
 
   const done = await sql<{ drive_id: string }[]>`
     select drive_id from instagram.drive_imports
@@ -156,7 +118,7 @@ async function runImport(sql: Db) {
   }[] = [];
 
   for (const unit of pending.slice(0, MAX_IMPORTS_PER_RUN)) {
-    if (Date.now() - new Date(unit.createdTime).getTime() < MIN_AGE_MS) {
+    if (Date.now() - new Date(unit.uploadedAt).getTime() < MIN_AGE_MS) {
       results.push({ name: unit.name, status: "too-recent" });
       break;
     }
@@ -168,7 +130,7 @@ async function runImport(sql: Db) {
       order by captured_at desc limit 1
     `;
 
-    if (latest[0] && new Date(unit.createdTime) <= latest[0].captured_at) {
+    if (latest[0] && new Date(unit.exportedAt) <= latest[0].captured_at) {
       await record(sql, unit, "older");
       results.push({ name: unit.name, status: "older" });
       continue;
@@ -180,14 +142,9 @@ async function runImport(sql: Db) {
       parsed.following,
     );
 
+    // Export incrementale senza follower (caricamento già concluso, vedi
+    // MIN_AGE_MS): niente diff, si passa al successivo.
     if (followers.length === 0) {
-      const age = Date.now() - new Date(unit.createdTime).getTime();
-
-      if (age < INCOMPLETE_GRACE_MS) {
-        results.push({ name: unit.name, status: "incomplete" });
-        // Gli export successivi aspettano: l'ordine cronologico conta per il diff.
-        break;
-      }
       await record(sql, unit, "empty");
       results.push({ name: unit.name, status: "empty" });
       continue;
@@ -240,10 +197,12 @@ async function runChecks(sql: Db) {
     }
   }
 
-  // Avviso dopo STALE_ALERT_DAYS giorni senza export, poi una volta a settimana.
+  // Avviso dopo STALE_ALERT_DAYS giorni senza export importati (con i follower),
+  // poi una volta a settimana.
   // Nessun avviso finché non è mai arrivato niente (configurazione non finita).
   const last = await sql<{ exported_at: Date | null }[]>`
     select max(exported_at) as exported_at from instagram.drive_imports
+    where status = 'imported'
   `;
   const lastAt = last[0]?.exported_at;
 
