@@ -247,3 +247,44 @@ export type InstagramSnapshotResponse = {
   code?: string;
   error?: string;
 };
+
+// ========================== PUSH NOTIFICATIONS (APP iOS) ========================== //
+export type PushTopicKey = "release" | "live" | "presave" | "video" | "news";
+
+export type PushBroadcastItem = {
+  id: string;
+  topic: PushTopicKey;
+  title: string;
+  body: string;
+  url: string | null;
+  sent: number;
+  failed: number;
+  removed: number;
+  createdAt: string;
+};
+
+// GET /functions/v1/admin-push
+export type AdminPushStatsResponse = {
+  ok: boolean;
+  // false finché i secrets APNS_* non sono impostati su Supabase
+  configured?: boolean;
+  devices?: {
+    total: number;
+    sandbox: number;
+    byTopic: Record<PushTopicKey, number>;
+  };
+  history?: PushBroadcastItem[];
+  error?: string;
+};
+
+// POST /functions/v1/admin-push
+export type AdminPushSendResponse = {
+  ok: boolean;
+  test?: boolean;
+  targeted?: number;
+  sent?: number;
+  failed?: number;
+  removed?: number;
+  errors?: string[];
+  error?: string;
+};

@@ -10,6 +10,7 @@ import { siteConfig } from "@/config/site"; // App configuration including navba
 import { ThemeSwitch } from "@/components/theme-switch"; // Toggle component for light/dark theme
 import { Logo } from "@/components/icons"; // SVG logo component for branding
 import { preloadRoute } from "@/routes/pages";
+import { isNativeApp } from "@/lib/native";
 
 // ========================== COMPONENT: Navbar ========================== //
 // Main application navigation bar (responsive)
@@ -41,6 +42,7 @@ export const Navbar = () => {
           // Quando il menu è aperto la navbar diventa trasparente: il blur è
           // fornito dall'overlay del menu (una sola superficie => nessun seam)
           !menuOpen &&
+            !isNativeApp &&
             "bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/70",
         )}
       >
@@ -57,7 +59,12 @@ export const Navbar = () => {
           </div>
 
           {/* ================= MENU DESKTOP ================= */}
-          <div className="hidden md:flex justify-center flex-1">
+          <div
+            className={clsx(
+              "hidden justify-center flex-1",
+              !isNativeApp && "md:flex",
+            )}
+          >
             <ul className="hidden md:flex flex-nowrap gap-4 justify-center">
               {siteConfig.navItems.map((item) => {
                 const prefetch = () => preloadRoute(item.href);
@@ -84,39 +91,52 @@ export const Navbar = () => {
           </div>
 
           {/* ================= ACTIONS / THEME SWITCH (DESKTOP) ================= */}
-          <div className="hidden md:flex flex-1 justify-end gap-2">
+          <div
+            className={clsx(
+              "hidden flex-1 justify-end gap-2",
+              !isNativeApp && "md:flex",
+            )}
+          >
             <ThemeSwitch />
           </div>
 
           {/* ================= TOGGLE MOBILE ================= */}
-          <div className="flex md:hidden items-center justify-end gap-4 ml-auto">
+          <div
+            className={clsx(
+              "flex items-center justify-end gap-4 ml-auto",
+              !isNativeApp && "md:hidden",
+            )}
+          >
             <ThemeSwitch />
-            <button
-              aria-expanded={menuOpen}
-              aria-label={menuOpen ? "Chiudi menu" : "Apri menu"}
-              className="flex flex-col items-center justify-center gap-1.5 w-6 h-6 cursor-pointer"
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <span
-                className={clsx(
-                  "block h-0.5 w-6 bg-current transition-transform duration-300",
-                  menuOpen && "translate-y-2 rotate-45",
-                )}
-              />
-              <span
-                className={clsx(
-                  "block h-0.5 w-6 bg-current transition-opacity duration-300",
-                  menuOpen && "opacity-0",
-                )}
-              />
-              <span
-                className={clsx(
-                  "block h-0.5 w-6 bg-current transition-transform duration-300",
-                  menuOpen && "-translate-y-2 -rotate-45",
-                )}
-              />
-            </button>
+            {/* Nell'app la navigazione è nella tab bar in basso */}
+            {!isNativeApp && (
+              <button
+                aria-expanded={menuOpen}
+                aria-label={menuOpen ? "Chiudi menu" : "Apri menu"}
+                className="flex flex-col items-center justify-center gap-1.5 w-6 h-6 cursor-pointer"
+                type="button"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <span
+                  className={clsx(
+                    "block h-0.5 w-6 bg-current transition-transform duration-300",
+                    menuOpen && "translate-y-2 rotate-45",
+                  )}
+                />
+                <span
+                  className={clsx(
+                    "block h-0.5 w-6 bg-current transition-opacity duration-300",
+                    menuOpen && "opacity-0",
+                  )}
+                />
+                <span
+                  className={clsx(
+                    "block h-0.5 w-6 bg-current transition-transform duration-300",
+                    menuOpen && "-translate-y-2 -rotate-45",
+                  )}
+                />
+              </button>
+            )}
           </div>
         </div>
       </nav>

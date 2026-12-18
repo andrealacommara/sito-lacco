@@ -24,6 +24,10 @@ export const NotFoundPage = lazyWithPreload(
   () => import("@/pages/notFoundPage"),
 );
 export const PrivacyPage = lazyWithPreload(() => import("@/pages/privacyPage"));
+// Solo app iOS: tab "Impostazioni" (sul web reindirizza alla home)
+export const SettingsPage = lazyWithPreload(
+  () => import("@/pages/settingsPage"),
+);
 
 // ========================== PRELOAD MAP ========================== //
 // Maps route paths to the respective preload function for quick lookups.
@@ -36,6 +40,7 @@ const preloaders: Record<string, () => Promise<unknown>> = {
   "/newsletter": NewsletterPage.preload,
   "/privacy": PrivacyPage.preload,
   "/live": LivePage.preload,
+  "/impostazioni": SettingsPage.preload,
 };
 
 // ========================== HELPERS ========================== //

@@ -29,6 +29,7 @@ import nokoruMonoArtwork from "@/assets/images/presskit/nokoruMonoArtwork.avif";
 import yukuMonoArtwork from "@/assets/images/presskit/yukuMonoArtwork.avif";
 import logoLaccoSVG from "@/assets/images/presskit/logo/logo-lacco.svg";
 import logoLaccoPNG from "@/assets/images/presskit/logo/logo-lacco.png";
+import { webAssetUrl } from "@/lib/native";
 
 // Shared "refined light card" token aligned with the post-HeroUI-v3 aesthetic
 // (subtle border + shadow + rounded), kept on a light background for readability.
@@ -448,7 +449,7 @@ export default function PressKitPage() {
 
             {/* DOWNLOAD ZIP */}
             <div className="flex flex-col items-center p-4">
-              <a download href="/presskit-files/HQ/photos.zip">
+              <a download href={webAssetUrl("/presskit-files/HQ/photos.zip")}>
                 <Button className="rounded-xl px-6 " variant="danger">
                   Scarica tutto
                 </Button>

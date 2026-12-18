@@ -1,0 +1,113 @@
+// ========================== NATIVE APP BOOTSTRAP ========================== //
+// Avvio della "modalità app" (solo dentro il guscio Capacitor). Tutto è
+// importato in modo dinamico: sul web nessuno di questi moduli viene scaricato.
+
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { useNativeTabBar } from "@/components/appTabBar";
+import { isNativeApp, openExternal } from "@/lib/native";
+
+/**
+ * Da chiamare prima del render. Fa passare tutti i `window.open` verso URL
+ * esterni da Safari/app di sistema (link universali Spotify, Apple Music,
+ * Instagram, biglietti…), così non serve toccare ogni bottone del sito.
+ */
+export function initNativeApp() {
+  if (!isNativeApp) return;
+
+  document.documentElement.dataset.nativeApp = "true";
+
+  const originalOpen = window.open.bind(window);
+
+  window.open = (url?: string | URL, target?: string, features?: string) => {
+    const href = url?.toString() ?? "";
+
+    if (/^(https?:|mailto:|tel:)/i.test(href)) {
+      void openExternal(href);
+
+      return null;
+    }
+
+    return originalOpen(url, target, features);
+  };
+
+  // Click su <a target="_blank"> o link esterni: stessa regola.
+  document.addEventListener(
+    "click",
+    (e) => {
+      const anchor = (e.target as Element | null)?.closest?.("a[href]");
+
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (!/^(https?:|mailto:|tel:)/i.test(anchor.href)) return;
+      if (anchor.origin === window.location.origin) return;
+
+      e.preventDefault();
+      void openExternal(anchor.href);
+    },
+    true,
+  );
+}
+
+/** Hook montato una volta in App: splash, status bar, push, bundle del sito. */
+export function useNativeApp() {
+  const navigate = useNavigate();
+
+  useNativeTabBar();
+
+  useEffect(() => {
+    if (!isNativeApp) return;
+
+    void (async () => {
+      const [
+        { SplashScreen },
+        { StatusBar, Style },
+        { initPush },
+        { initAppUpdater },
+        { App },
+      ] = await Promise.all([
+        import("@capacitor/splash-screen"),
+        import("@capacitor/status-bar"),
+        import("@/lib/push"),
+        import("@/lib/appUpdater"),
+        import("@capacitor/app"),
+      ]);
+
+      // Testo della status bar leggibile sul tema corrente (data-theme su <html>,
+      // impostato da ThemeSwitch e dallo script di bootstrap in index.html).
+      const root = document.documentElement;
+      // Le pagine immersive (release, live) sono sempre scure: data-force-theme-color.
+      const syncStatusBar = () =>
+        void StatusBar.setStyle({
+          style:
+            root.dataset.theme === "light" && !root.dataset.forceThemeColor
+              ? Style.Light
+              : Style.Dark,
+        }).catch(() => undefined);
+
+      syncStatusBar();
+      new MutationObserver(syncStatusBar).observe(root, {
+        attributes: true,
+        attributeFilter: ["data-theme", "data-force-theme-color"],
+      });
+
+      // Il sito è pronto: via lo splash nativo.
+      await SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined);
+
+      void initPush((path) => navigate(path));
+      void initAppUpdater();
+
+      // Link universali https://www.lacco.it/... aperti dall'esterno (Messaggi,
+      // Instagram, email) e link lacco://app/<percorso> → stessa pagina nell'app.
+      await App.addListener("appUrlOpen", ({ url }) => {
+        try {
+          const { pathname, search } = new URL(url);
+
+          navigate(`${pathname || "/"}${search}`);
+        } catch {
+          /* URL non valido: si ignora */
+        }
+      });
+    })();
+  }, [navigate]);
+}

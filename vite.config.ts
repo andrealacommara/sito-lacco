@@ -10,9 +10,33 @@ import svgr from "vite-plugin-svgr";
 import { imagetools } from "vite-imagetools";
 import { createHtmlPlugin } from "vite-plugin-html";
 
+// ========================== APP BUNDLE VERSION ========================== //
+// Identifica la build del sito incorporata nell'app iOS: l'app la confronta con
+// dist/app/bundle.json (scripts/make-app-bundle.mjs) per scaricare la versione
+// nuova del sito. Un valore per build, letto dal codice via import.meta.env.
+process.env.VITE_APP_BUNDLE_VERSION ??= `${new Date()
+  .toISOString()
+  .replace(/\D/g, "")
+  .slice(0, 14)}-${(process.env.GITHUB_SHA ?? "local").slice(0, 7)}`;
+
 export default defineConfig(async () => {
   return {
     plugins: [
+      // Scrive la versione in dist/app/version.json per make-app-bundle.mjs
+      {
+        name: "app-bundle-version",
+        apply: "build",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "app/version.json",
+            source: JSON.stringify({
+              version: process.env.VITE_APP_BUNDLE_VERSION,
+            }),
+          });
+        },
+      },
+
       // React support with Fast Refresh
       react(),
 

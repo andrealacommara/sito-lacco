@@ -1,4 +1,4 @@
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Suspense, useEffect } from "react";
 
 import {
@@ -13,13 +13,18 @@ import {
   NotFoundPage,
   PressKitPage,
   PrivacyPage,
+  SettingsPage,
   ReleasePage,
   UnsubscribePage,
   warmupRoutes,
 } from "@/routes/pages";
+import { useNativeApp } from "@/lib/nativeApp";
+import { isNativeApp } from "@/lib/native";
 
 function App() {
   const location = useLocation();
+
+  useNativeApp();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -72,17 +77,27 @@ function App() {
         <Route element={<MusicPage />} path="/musica" />
         <Route element={<AboutPage />} path="/chi-sono" />
         <Route element={<ContactPage />} path="/contatti" />
-        <Route element={<PressKitPage />} path="/presskit" />
+        {/* Press kit e admin non fanno parte dell'app iOS */}
+        <Route
+          element={isNativeApp ? <Navigate replace to="/" /> : <PressKitPage />}
+          path="/presskit"
+        />
 
         {/* Newsletter e subscription flow */}
         <Route element={<NewsletterPage />} path="/newsletter" />
         <Route element={<UnsubscribePage />} path="/unsubscribe" />
 
         {/* Admin (protetto da Supabase Auth) */}
-        <Route element={<AdminPage />} path="/admin" />
+        <Route
+          element={isNativeApp ? <Navigate replace to="/" /> : <AdminPage />}
+          path="/admin"
+        />
 
         {/* Privacy policy */}
         <Route element={<PrivacyPage />} path="/privacy" />
+
+        {/* App iOS: tab "Impostazioni" */}
+        <Route element={<SettingsPage />} path="/impostazioni" />
 
         {/* Live */}
         <Route element={<LivePage />} path="/live" />

@@ -29,6 +29,8 @@ const ALLOWED_ORIGINS = [
   "https://lacco.it",
   "http://localhost:5173",
   "http://localhost:4173",
+  // App iOS (Capacitor): il sito incorporato gira su questo origin.
+  "capacitor://localhost",
 ];
 
 const DEFAULT_ORIGIN = "https://www.lacco.it";

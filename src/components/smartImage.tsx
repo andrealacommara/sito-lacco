@@ -6,6 +6,8 @@ import {
   type ReactElement,
 } from "react";
 
+import { isNativeApp } from "@/lib/native";
+
 // ===================== SMART IMAGE COMPONENT ====================== //
 export type ImageLikeImport =
   | string
@@ -107,6 +109,14 @@ function pickBestFromObject(obj: Record<string, unknown>) {
 
 export function resolveImageSource(src: ImageLikeImport): string {
   if (typeof src === "string") return src;
+
+  // App iOS: la WebView legge AVIF e l'app include solo quella variante
+  // (scripts/make-app-bundle.mjs), quindi niente detection via canvas.
+  if (isNativeApp) {
+    const { avif, webp, jpeg } = resolveImageSources(src);
+
+    return avif ?? webp ?? jpeg;
+  }
 
   if (Array.isArray(src)) {
     const avif = src.find((entry) => /\.avif($|\?)/i.test(entry));

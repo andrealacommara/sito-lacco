@@ -42,3 +42,6 @@ CLAUDE.md
 
 # Supabase local env
 supabase/.env
+
+# App iOS: copia del sito per Capacitor (generata da make-app-bundle.mjs)
+dist-app

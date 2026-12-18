@@ -17,6 +17,8 @@ export const RESERVED_SLUGS = [
   "admin",
   "live",
   "privacy",
+  "impostazioni",
+  "app",
 ];
 
 export function getSongSlugList(): string[] {

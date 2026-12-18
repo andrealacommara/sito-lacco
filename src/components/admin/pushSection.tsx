@@ -1,0 +1,313 @@
+// ========================== MAIN IMPORTS ========================== //
+// Tab "Notifiche" della dashboard admin: broadcast push a tutti i dispositivi
+// dell'app iOS iscritti a una categoria (stesso spirito del broadcast newsletter).
+
+import type { Session } from "@supabase/supabase-js";
+import type {
+  AdminPushSendResponse,
+  AdminPushStatsResponse,
+  PushTopicKey,
+} from "@/types/api";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Chip,
+  Input,
+  Label,
+  Spinner,
+  TextArea,
+  TextField,
+  toast,
+} from "@heroui/react";
+
+import AdminSelect from "@/components/admin/adminSelect";
+import { catalog } from "@/config/catalog";
+import { liveEventsData } from "@/config/liveEvents.data";
+import { EF_BASE } from "@/lib/supabase";
+
+// ========================== CONFIG ========================== //
+const TOPICS: { key: PushTopicKey; label: string }[] = [
+  { key: "release", label: "Nuova uscita" },
+  { key: "presave", label: "Pre-save" },
+  { key: "live", label: "Concerto" },
+  { key: "video", label: "Video" },
+  { key: "news", label: "News" },
+];
+
+const TOPIC_LABEL = Object.fromEntries(TOPICS.map((t) => [t.key, t.label]));
+
+const TITLE_MAX = 100;
+const BODY_MAX = 400;
+
+// ========================== COMPONENT ========================== //
+export default function PushSection({ session }: { session: Session }) {
+  const [stats, setStats] = useState<AdminPushStatsResponse | null>(null);
+  const [topic, setTopic] = useState<PushTopicKey>("release");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [url, setUrl] = useState("");
+  const [sending, setSending] = useState<"test" | "all" | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
+
+  const authHeaders = useMemo(
+    () => ({
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+    }),
+    [session.access_token],
+  );
+
+  // Pagine dell'app da aprire al tap: release e live dal catalogo (fonte unica).
+  const linkOptions = useMemo(
+    () => [
+      { key: "", label: "Home" },
+      { key: "/musica", label: "Musica" },
+      { key: "/live", label: "Live" },
+      ...catalog.map((r) => ({
+        key: `/${r.slug}`,
+        label: `${r.kind}: ${r.title}`,
+      })),
+      ...liveEventsData.map((e) => ({
+        key: `/live/${e.slug}`,
+        label: `Live: ${e.title}`,
+      })),
+    ],
+    [],
+  );
+
+  // Incrementato dopo ogni invio per ricaricare contatori e storico.
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch(`${EF_BASE}/admin-push`, { headers: authHeaders })
+      .then((res) => res.json() as Promise<AdminPushStatsResponse>)
+      .then((data) => {
+        if (!cancelled) setStats(data);
+      })
+      .catch(() => toast.danger("Errore nel caricamento delle notifiche"));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authHeaders, reloadKey]);
+
+  const send = async (test: boolean) => {
+    setSending(test ? "test" : "all");
+    try {
+      const res = await fetch(`${EF_BASE}/admin-push`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ topic, title, body, url: url || null, test }),
+      });
+      const data = (await res.json()) as AdminPushSendResponse;
+
+      if (!data.ok) {
+        toast.danger(data.error ?? "Invio non riuscito");
+
+        return;
+      }
+      if (data.targeted === 0) {
+        toast.warning(
+          test
+            ? "Nessun dispositivo di prova registrato"
+            : "Nessun dispositivo iscritto a questa categoria",
+        );
+
+        return;
+      }
+      toast.success(
+        `${test ? "Prova inviata" : "Notifica inviata"}: ${data.sent}/${data.targeted}` +
+          (data.removed ? ` (${data.removed} dispositivi rimossi)` : ""),
+      );
+      if (!test) {
+        setTitle("");
+        setBody("");
+        setUrl("");
+      }
+      setReloadKey((k) => k + 1);
+    } catch {
+      toast.danger("Invio non riuscito");
+    } finally {
+      setSending(null);
+      setConfirmAll(false);
+    }
+  };
+
+  const devices = stats?.devices;
+  const recipients = devices?.byTopic[topic] ?? 0;
+  const canSend = title.trim().length > 0 && body.trim().length > 0;
+
+  if (!stats) {
+    return (
+      <div className="flex justify-center py-12">
+        <Spinner />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* ====== Dispositivi ====== */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl bg-default-100 p-4">
+          <p className="text-xs text-default-500">Dispositivi</p>
+          <p className="text-2xl font-semibold">{devices?.total ?? 0}</p>
+        </div>
+        {TOPICS.map((t) => (
+          <div key={t.key} className="rounded-2xl bg-default-50 p-4">
+            <p className="text-xs text-default-500">{t.label}</p>
+            <p className="text-xl font-semibold">
+              {devices?.byTopic[t.key] ?? 0}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {!stats.configured && (
+        <p className="rounded-xl bg-warning/10 p-3 text-sm">
+          Chiave APNs non ancora configurata: aggiungi i secrets APNS_KEY_P8,
+          APNS_KEY_ID, APNS_TEAM_ID e APNS_BUNDLE_ID su Supabase (serve
+          l&apos;Apple Developer Program).
+        </p>
+      )}
+
+      {/* ====== Composer ====== */}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">Categoria</p>
+          <AdminSelect
+            aria-label="Categoria"
+            options={TOPICS.map((t) => ({ key: t.key, label: t.label }))}
+            selectedKey={topic}
+            onSelectionChange={(k) => k && setTopic(k as PushTopicKey)}
+          />
+        </div>
+        <TextField
+          className="flex flex-col gap-1.5"
+          maxLength={TITLE_MAX}
+          value={title}
+          onChange={setTitle}
+        >
+          <Label>Titolo</Label>
+          <Input placeholder="Es: bella al buio è fuori" />
+        </TextField>
+        <TextField
+          className="flex flex-col gap-1.5"
+          maxLength={BODY_MAX}
+          value={body}
+          onChange={setBody}
+        >
+          <Label>Testo</Label>
+          <TextArea placeholder="Es: Il nuovo singolo è disponibile ovunque. Ascoltalo ora 🎧" />
+        </TextField>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">Apri al tocco</p>
+          <AdminSelect
+            aria-label="Pagina da aprire"
+            options={linkOptions}
+            selectedKey={url}
+            onSelectionChange={(k) => setUrl(typeof k === "string" ? k : "")}
+          />
+        </div>
+
+        {/* Anteprima stile banner iOS */}
+        <div className="rounded-2xl bg-default-100 p-3 shadow-sm">
+          <div className="flex items-start gap-3">
+            <img
+              alt=""
+              className="size-9 rounded-lg"
+              src="/apple-touch-icon.png"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">
+                {title || "Titolo"}
+              </p>
+              <p className="line-clamp-4 text-sm text-default-600">
+                {body || "Testo della notifica"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            className="rounded-xl"
+            isDisabled={!canSend || !stats.configured || sending !== null}
+            variant="outline"
+            onPress={() => void send(true)}
+          >
+            {sending === "test" ? <Spinner size="sm" /> : null}
+            Invia prova ({devices?.sandbox ?? 0})
+          </Button>
+          {confirmAll ? (
+            <>
+              <Button
+                className="rounded-xl"
+                variant="ghost"
+                onPress={() => setConfirmAll(false)}
+              >
+                Annulla
+              </Button>
+              <Button
+                className="rounded-xl"
+                isDisabled={sending !== null}
+                variant="danger"
+                onPress={() => void send(false)}
+              >
+                {sending === "all" ? <Spinner size="sm" /> : null}
+                Conferma invio a {recipients}
+              </Button>
+            </>
+          ) : (
+            <Button
+              className="rounded-xl"
+              isDisabled={
+                !canSend ||
+                !stats.configured ||
+                recipients === 0 ||
+                sending !== null
+              }
+              variant="danger"
+              onPress={() => setConfirmAll(true)}
+            >
+              Invia a {recipients} dispositivi
+            </Button>
+          )}
+        </div>
+        <p className="text-xs text-default-500">
+          &quot;Invia prova&quot; arriva solo alle build installate da Xcode e
+          non finisce nello storico.
+        </p>
+      </div>
+
+      {/* ====== Storico ====== */}
+      {stats.history && stats.history.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Storico</p>
+          <ul className="flex flex-col divide-y divide-default-100 rounded-2xl bg-default-50">
+            {stats.history.map((h) => (
+              <li key={h.id} className="flex flex-col gap-1 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <Chip size="sm">{TOPIC_LABEL[h.topic] ?? h.topic}</Chip>
+                  <span className="truncate font-medium">{h.title}</span>
+                </div>
+                <p className="line-clamp-2 text-sm text-default-600">
+                  {h.body}
+                </p>
+                <p className="text-xs text-default-500">
+                  {new Date(h.createdAt).toLocaleString("it-IT")} · inviate{" "}
+                  {h.sent}
+                  {h.failed ? ` · fallite ${h.failed}` : ""}
+                  {h.url ? ` · ${h.url}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

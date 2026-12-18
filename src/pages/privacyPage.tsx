@@ -109,6 +109,27 @@ export default function PrivacyPage() {
               </p>
             </Section>
 
+            <Section title="App Lacco per iOS: notifiche push">
+              <p>
+                Se attivi le notifiche nell&apos;app, viene salvato soltanto il
+                token push del dispositivo assegnato da Apple, insieme alle
+                categorie che hai scelto (uscite, pre-save, concerti, video,
+                news). Il token non è collegato a nome, email o altri dati che
+                ti identificano e serve solo a inviarti le notifiche richieste.
+              </p>
+              <p className="mt-3">
+                Base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR),
+                dato attivando le notifiche. Puoi revocarlo in qualsiasi momento
+                dalla scheda &quot;Altro&quot; dell&apos;app o dalle
+                impostazioni di iOS: disattivando tutte le categorie il token
+                viene cancellato subito. Viene cancellato anche quando Apple lo
+                segnala come non più valido, per esempio se disinstalli
+                l&apos;app. Le notifiche sono consegnate tramite il servizio
+                Apple Push Notification di <strong>Apple Inc.</strong>.
+                L&apos;app non usa strumenti di tracciamento né pubblicità.
+              </p>
+            </Section>
+
             <Section title="Responsabile del trattamento">
               <p>
                 I dati sono archiviati su infrastruttura fornita da{" "}
@@ -159,7 +180,7 @@ export default function PrivacyPage() {
             </Section>
 
             <p className="text-xs text-default-500 pt-4 border-t border-default-200">
-              Ultimo aggiornamento: giugno 2026
+              Ultimo aggiornamento: dicembre 2026
             </p>
           </div>
         </div>

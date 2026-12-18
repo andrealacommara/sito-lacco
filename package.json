@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "postbuild": "node scripts/generate-og-images.js && node scripts/generate-og-events.mjs && node scripts/generate-sitemap.mjs && node scripts/prerender.mjs && node scripts/generate-csp.mjs && node scripts/generate-llms.mjs && node scripts/make-presskit-zip.js",
+    "postbuild": "node scripts/generate-og-images.js && node scripts/generate-og-events.mjs && node scripts/generate-sitemap.mjs && node scripts/prerender.mjs && node scripts/generate-csp.mjs && node scripts/generate-llms.mjs && node scripts/make-presskit-zip.js && node scripts/make-app-bundle.mjs",
     "preview": "vite preview",
     "lint": "eslint --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\"",
@@ -15,9 +15,22 @@
     "test:full": "npm run lint && npm run type-check && npm run build && npm run test:env && npm run test:smoke",
     "update": "npx npm-check-updates -u && npm install",
     "test:smoke": "node scripts/smoke-test.js",
-    "generate-email-assets": "node scripts/generate-email-assets.mjs"
+    "generate-email-assets": "node scripts/generate-email-assets.mjs",
+    "app:sync": "npm run build && npx cap sync ios",
+    "app:sync:dev": "VITE_APP_CHANNEL=dev npm run build && npx cap sync ios",
+    "app:open": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/app-launcher": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "@capgo/capacitor-updater": "^9.1.4",
+    "@ebarooni/capacitor-calendar": "^9.0.0",
     "@heroui/react": "^3.2.9",
     "@internationalized/date": "^3.12.4",
     "@react-aria/ssr": "^3.10.1",
@@ -43,6 +56,7 @@
     "yazl": "^3.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@eslint/compat": "^2.1.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",

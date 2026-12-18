@@ -1,6 +1,7 @@
 import type { ImageLikeImport } from "@/components/smartImage";
 
 import { liveEventsData } from "@/config/liveEvents.data";
+import { webAssetUrl } from "@/lib/native";
 
 // Foto del live: `src` è la versione leggera (ottimizzata) mostrata a video,
 // `downloadUrl` è il file originale nella cartella (scaricato dal lightbox).
@@ -57,7 +58,7 @@ function galleryFor(slug: string, title: string): LiveEventPhoto[] {
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
     .map((p, i) => ({
       src: galleryDisplay[p],
-      downloadUrl: galleryOriginal[p],
+      downloadUrl: webAssetUrl(galleryOriginal[p]),
       alt: `${title} — foto ${i + 1}`,
     }));
 }

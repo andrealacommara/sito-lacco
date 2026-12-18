@@ -10,6 +10,10 @@ on:
       - '.gitignore'
       - '.editorconfig'
       - 'supabase/**'
+      # App iOS: guscio nativo, si builda da Xcode (non fa parte del sito)
+      - 'ios/**'
+      - 'resources/**'
+      - 'capacitor.config.ts'
 
 jobs:
   build-and-deploy:
