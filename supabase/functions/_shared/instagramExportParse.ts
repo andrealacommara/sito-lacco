@@ -1,15 +1,13 @@
+import type { ExportFollower } from "./instagramImport.ts";
+
 import JSZip from "https://esm.sh/jszip@3.10.1";
 
-import type { ExportFollower } from "./instagramImport.ts";
 import { normalizeUsername } from "./instagram.ts";
 
-// Parser dell'export Instagram lato server, per l'import automatico da Google
-// Drive. Gemello di `parseExportZip` in src/components/admin/instagramSection.tsx
-// (stesse regole di riconoscimento dei file e di estrazione degli username):
-// se cambia uno, va cambiato anche l'altro.
+// Parser dell'export Instagram lato server, per l'import automatico da Dropbox.
 //
 // Lavora su un elenco astratto di file (percorso + lettura del testo), così vale
-// sia per uno ZIP sia per una cartella Drive con i JSON già estratti.
+// sia per uno ZIP sia per una cartella con i JSON già estratti.
 
 export type ExportEntry = { path: string; text: () => Promise<string> };
 

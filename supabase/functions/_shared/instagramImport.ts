@@ -6,8 +6,7 @@ import { notifyUnfollowers } from "./instagramNotify.ts";
 // Import di un export follower/seguiti GIÀ parsato: crea un nuovo
 // follower_snapshot accoppiato al relativo following_snapshot, fa il diff col
 // precedente, scrive unfollow/follow events e notifica gli unfollower.
-// Unica implementazione, condivisa dal caricamento manuale in /admin
-// (admin-instagram-export) e dall'import automatico da Google Drive
+// Usata dall'import automatico degli export Meta da Dropbox
 // (admin-instagram-drive-import).
 //
 // Se l'export è troncato (molti meno nomi dei follower reali, tipico di un export
