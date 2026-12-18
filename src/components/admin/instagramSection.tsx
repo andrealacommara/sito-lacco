@@ -21,6 +21,7 @@ import {
   CheckboxControl,
   CheckboxIndicator,
   Chip,
+  Dropdown,
   Spinner,
   toast,
 } from "@heroui/react";
@@ -1664,50 +1665,62 @@ function FollowerView({
 
         {allUnfollowers.length > 0 && (
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold">
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <h3 className="min-w-0 flex-1 text-sm font-semibold">
                   Ultimi unfollower rilevati
                 </h3>
-                <p className="text-[10px] text-default-400">
-                  &quot;uscito il&quot; = data in cui l&apos;abbiamo rilevato
-                  (al caricamento dell&apos;export). I cambi di nome sono
-                  esclusi, come gli account non disponibili.
-                </p>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    aria-label="Scarica JSON degli unfollower"
+                    className="rounded-xl"
+                    size="sm"
+                    variant="outline"
+                    onPress={exportJson}
+                  >
+                    <span>
+                      <span className="hidden sm:inline">Scarica </span>
+                      JSON
+                    </span>
+                  </Button>
+                  <Button
+                    aria-label="Scarica CSV degli unfollower"
+                    className="rounded-xl"
+                    size="sm"
+                    variant="outline"
+                    onPress={exportCsv}
+                  >
+                    <span>
+                      <span className="hidden sm:inline">Scarica </span>
+                      CSV
+                    </span>
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs text-default-400 leading-relaxed">
                 {toUnfollow > 0 && (
-                  <Chip color="danger" size="sm" variant="soft">
+                  <Chip
+                    className="mr-1.5 align-middle"
+                    color="danger"
+                    size="sm"
+                    variant="soft"
+                  >
                     {toUnfollow} da togliere
                   </Chip>
                 )}
-                <Button
-                  className="rounded-xl"
-                  size="sm"
-                  variant="outline"
-                  onPress={exportJson}
-                >
-                  Scarica JSON
-                </Button>
-                <Button
-                  className="rounded-xl"
-                  size="sm"
-                  variant="outline"
-                  onPress={exportCsv}
-                >
-                  Scarica CSV
-                </Button>
-              </div>
+                &quot;Uscito il&quot; è la data in cui l&apos;abbiamo rilevato
+                dall&apos;export. I cambi di nome sono esclusi, come gli account
+                non disponibili.
+              </p>
             </div>
             <div className="flex flex-col">
               {recentUnfollowers.slice(0, 25).map((u) => (
                 <UnfollowerRow
                   key={`${u.username}-${u.detectedAt}`}
+                  detectedAt={u.detectedAt}
                   isMarked={marked.has(u.username)}
+                  since={u.since}
                   stillFollowing={u.stillFollowing}
-                  sub={`uscito il ${dateFmt(u.detectedAt)}${
-                    u.since ? ` · seguiva dal ${dateFmt(u.since)}` : ""
-                  }`}
                   username={u.username}
                   onToggleMark={onToggleMark}
                   onToggleUnavailable={onToggleUnavailable}
@@ -1926,25 +1939,31 @@ function RelationshipsCard({
   const stale = age != null && age > STALE_EXPORT_DAYS;
 
   return (
-    <div className="rounded-xl border border-default-100 bg-default-50 p-4 flex flex-col gap-3">
+    <div className="rounded-xl border border-default-100 bg-default-50 p-3 sm:p-4 flex flex-col gap-3">
       {/* Testata: cosa stai guardando e a che data è ferma */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">Relazioni</h3>
-          <p className="text-[10px] text-default-400">
+          {/* Data dell'ultimo export: diventa gialla se è più vecchia di
+              STALE_EXPORT_DAYS, al posto del vecchio chip "Export vecchio". */}
+          <p
+            className={clsx(
+              "text-xs",
+              stale ? "text-warning" : "text-default-400",
+            )}
+          >
             {relationships?.capturedAt
-              ? `Fotografia dell'ultimo export · ${dateFmt(
+              ? `Ultimo update ${new Date(
                   relationships.capturedAt,
-                )}${age != null ? ` (${age === 0 ? "oggi" : `${age}gg fa`})` : ""}`
-              : "Nessun export ancora caricato"}
+                ).toLocaleDateString("it-IT", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "2-digit",
+                })}`
+              : "Nessun export ancora importato"}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {stale && (
-            <Chip color="warning" size="sm" variant="soft">
-              Export vecchio
-            </Chip>
-          )}
           {relationships?.available && !relationships.reliable && (
             <Chip color="danger" size="sm" variant="soft">
               Export incompleto
@@ -1975,25 +1994,71 @@ function RelationshipsCard({
             </p>
           )}
 
-          {/* Selettore lista + filtro tag */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-1.5 flex-wrap">
-              {(Object.keys(RELATION_LABELS) as RelationList[]).map((key) => (
-                <Button
+          {/* Selettore lista: controllo segmentato a tre colonne uguali, così
+              su mobile resta su una riga sola con conteggio e nome impilati. */}
+          <div
+            aria-label="Lista da mostrare"
+            className="grid grid-cols-3 gap-1 rounded-xl bg-default-100 p-1"
+            role="group"
+          >
+            {(Object.keys(RELATION_LABELS) as RelationList[]).map((key) => {
+              const active = list === key;
+
+              return (
+                <button
                   key={key}
-                  className="rounded-xl font-semibold px-3"
-                  size="sm"
-                  variant={list === key ? "danger" : "outline"}
-                  onPress={() => setList(key)}
+                  aria-pressed={active}
+                  className={clsx(
+                    "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-2 transition-colors sm:flex-row sm:gap-1.5",
+                    "outline-none focus-visible:ring-2 focus-visible:ring-danger",
+                    active
+                      ? "bg-background shadow-sm"
+                      : "text-default-500 hover:text-foreground",
+                  )}
+                  type="button"
+                  onClick={() => setList(key)}
                 >
-                  {RELATION_LABELS[key]} {counts[key]}
-                </Button>
-              ))}
-            </div>
-            {manageable && users.length > 0 && (
+                  <span
+                    className={clsx(
+                      "text-base font-semibold tabular-nums leading-none sm:text-sm",
+                      active && "text-danger",
+                    )}
+                  >
+                    {counts[key]}
+                  </span>
+                  <span className="whitespace-nowrap text-center text-[11px] font-medium tracking-tight sm:text-sm sm:tracking-normal">
+                    {RELATION_LABELS[key]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Barra della lista "da gestire": spunta tutti + filtro per tag.
+              Il filtro resta visibile anche quando non dà risultati, così si
+              può sempre tornare indietro. */}
+          {manageable && users.length > 0 && (
+            <div className="flex items-center gap-3 border-b border-default-200 pb-2 pl-2">
+              {filtered.length > 0 ? (
+                <Checkbox
+                  aria-label="Spunta tutti i profili in pagina"
+                  isIndeterminate={someOnPageSelected}
+                  isSelected={allOnPageSelected}
+                  onChange={toggleSelectAllOnPage}
+                >
+                  <CheckboxContent>
+                    <CheckboxControl>
+                      <CheckboxIndicator />
+                    </CheckboxControl>
+                  </CheckboxContent>
+                </Checkbox>
+              ) : null}
+              <span className="flex-1 min-w-0 truncate text-xs text-default-400">
+                {filtered.length} profili
+              </span>
               <AdminSelect
                 aria-label="Filtra per tag"
-                className="w-auto min-w-28 shrink-0"
+                className="w-32 shrink-0"
                 options={[
                   { key: "all", label: "Tutti" },
                   ...TAG_OPTIONS.map((t) => ({ key: t.key, label: t.label })),
@@ -2008,8 +2073,8 @@ function RelationshipsCard({
                   }
                 }}
               />
-            )}
-          </div>
+            </div>
+          )}
 
           {users.length === 0 ? (
             <p className="text-xs text-default-400 py-4 text-center">
@@ -2027,24 +2092,6 @@ function RelationshipsCard({
             </p>
           ) : (
             <>
-              {manageable && (
-                <div className="flex items-center gap-3 px-2 pb-2 border-b border-default-200 text-xs font-medium text-default-400 uppercase tracking-wide">
-                  <Checkbox
-                    aria-label="Spunta tutti i profili in pagina"
-                    isIndeterminate={someOnPageSelected}
-                    isSelected={allOnPageSelected}
-                    onChange={toggleSelectAllOnPage}
-                  >
-                    <CheckboxContent>
-                      <CheckboxControl>
-                        <CheckboxIndicator />
-                      </CheckboxControl>
-                    </CheckboxContent>
-                  </Checkbox>
-                  <span className="flex-1">Profilo</span>
-                </div>
-              )}
-
               <div className="flex flex-col">
                 {pageItems.map((u) =>
                   manageable ? (
@@ -2156,9 +2203,50 @@ function OverrideRow({
   );
 }
 
-// Riga della lista "Non ti ricambiano": spunta "tolto", "Ho smesso di seguirlo", tag
-// manuale e la correzione "ora mi segue". La riga intera toggla la spunta;
-// username, tendina e pulsanti sono esclusi via `data-no-row-toggle`.
+// Menu "⋯" delle righe: raccoglie le azioni secondarie, così ogni riga resta su
+// una sola linea anche su mobile.
+function RowMenu({
+  label,
+  children,
+  onAction,
+}: {
+  label: string;
+  children: React.ReactNode;
+  onAction: (key: string) => void;
+}) {
+  return (
+    <Dropdown>
+      <Dropdown.Trigger
+        aria-label={label}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-lg leading-none text-default-500 outline-none transition-colors hover:bg-default-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-danger"
+      >
+        <span aria-hidden className="-mt-1.5">
+          …
+        </span>
+      </Dropdown.Trigger>
+      <Dropdown.Popover className="min-w-44" placement="bottom end">
+        <Dropdown.Menu onAction={(key) => onAction(String(key))}>
+          {children}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
+const TAG_CHIP_COLOR: Record<
+  InstagramAccountTag,
+  "success" | "warning" | "accent"
+> = {
+  persona: "success",
+  vip: "warning",
+  pagina: "accent",
+};
+
+// Riga della lista "Non ti ricambiano". Tutta la riga segna/toglie la spunta
+// "tolto" (come negli iscritti newsletter). Su desktop categoria e azioni sono
+// in linea; su mobile la categoria diventa un chip accanto al nome e categoria +
+// "Ora mi segue" stanno nel menu "…". Username, select e menu sono esclusi dal
+// toggle via `data-no-row-toggle`.
 function ManageableRow({
   username,
   isMarked,
@@ -2176,11 +2264,12 @@ function ManageableRow({
 }) {
   const fromControl = (target: EventTarget) =>
     (target as HTMLElement).closest("[data-no-row-toggle]") != null;
+  const tagLabel = TAG_OPTIONS.find((t) => t.key === tag)?.label;
 
   return (
     <div
       aria-pressed={isMarked}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 px-2 -mx-2 rounded-xl border-b border-default-100 text-sm hover:bg-default-50 transition-colors cursor-pointer select-none"
+      className="flex items-center gap-3 py-2 px-2 -mx-2 rounded-xl border-b border-default-100 text-sm hover:bg-default-50 transition-colors cursor-pointer select-none"
       role="button"
       tabIndex={0}
       onClick={(e) => {
@@ -2203,21 +2292,35 @@ function ManageableRow({
           <CheckboxIndicator />
         </CheckboxControl>
       </Checkbox>
-      <a
-        data-no-row-toggle
-        className={clsx(
-          "flex-1 min-w-0 truncate font-medium hover:underline",
-          isMarked && "line-through text-default-400",
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <a
+          data-no-row-toggle
+          className={clsx(
+            "min-w-0 truncate font-medium hover:underline",
+            isMarked && "line-through text-default-400",
+          )}
+          href={`https://instagram.com/${username}`}
+          rel="noreferrer"
+          target="_blank"
+        >
+          @{username}
+        </a>
+        {tag && (
+          <Chip
+            className="shrink-0 sm:hidden"
+            color={TAG_CHIP_COLOR[tag]}
+            size="sm"
+            variant="soft"
+          >
+            {tagLabel}
+          </Chip>
         )}
-        href={`https://instagram.com/${username}`}
-        rel="noreferrer"
-        target="_blank"
-      >
-        @{username}
-      </a>
+      </div>
+
+      {/* Desktop: azioni in linea */}
       <div
         data-no-row-toggle
-        className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto"
+        className="hidden shrink-0 items-center gap-1.5 sm:flex"
       >
         {!isMarked && (
           <Button
@@ -2239,8 +2342,6 @@ function ManageableRow({
         >
           Ora mi segue
         </Button>
-      </div>
-      <div data-no-row-toggle>
         <AdminSelect
           aria-label={`Categoria di ${username}`}
           className="w-28 shrink-0"
@@ -2260,35 +2361,68 @@ function ManageableRow({
           }
         />
       </div>
+
+      {/* Mobile: tutto nel menu */}
+      <div data-no-row-toggle className="sm:hidden">
+        <RowMenu
+          label={`Azioni per ${username}`}
+          onAction={(key) => {
+            if (key === "follows") onToggleOverride(username, true);
+            else if (key === "untag") onSetTag(username, null);
+            else onSetTag(username, key as InstagramAccountTag);
+          }}
+        >
+          {TAG_OPTIONS.map((t) => (
+            <Dropdown.Item key={t.key} id={t.key} textValue={t.label}>
+              <span className="flex-1">{t.label}</span>
+              {tag === t.key && (
+                <span aria-hidden className="text-danger">
+                  ✓
+                </span>
+              )}
+            </Dropdown.Item>
+          ))}
+          {tag ? (
+            <Dropdown.Item id="untag" textValue="Togli categoria">
+              Togli categoria
+            </Dropdown.Item>
+          ) : null}
+          <Dropdown.Item id="follows" textValue="Ora mi segue">
+            Ora mi segue
+          </Dropdown.Item>
+        </RowMenu>
+      </div>
     </div>
   );
 }
 
 // Riga di "Ultimi unfollower rilevati". Il nome apre il profilo: se lo segui
 // ancora e lo togli, "Ho smesso di seguirlo" lo registra (annullabile). Se il
-// profilo risulta "Pagina non disponibile", "Non disponibile" lo esclude dai
-// conteggi.
+// profilo risulta "Pagina non disponibile", la voce nel menu "…" lo esclude dai
+// conteggi. Una riga sola a ogni larghezza: su mobile il pulsante si accorcia.
 function UnfollowerRow({
   username,
-  sub,
+  detectedAt,
+  since,
   stillFollowing,
   isMarked,
   onToggleMark,
   onToggleUnavailable,
 }: {
   username: string;
-  sub: string;
+  detectedAt: string;
+  since: string | null;
   stillFollowing: boolean | null | undefined;
   isMarked: boolean;
   onToggleMark: (username: string, value: boolean) => void;
   onToggleUnavailable: (username: string, value: boolean) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 px-2 border-b border-default-100 text-sm">
-      <div className="min-w-0 flex flex-col">
+    <div className="flex items-center gap-2 py-2.5 px-2 border-b border-default-100 text-sm sm:gap-3">
+      <div className="min-w-0 flex-1">
         <a
           className={clsx(
-            "font-medium truncate hover:underline",
+            "block font-medium truncate hover:underline",
             isMarked && "line-through text-default-400",
           )}
           href={`https://instagram.com/${username}`}
@@ -2297,52 +2431,61 @@ function UnfollowerRow({
         >
           @{username}
         </a>
-        <span className="text-xs text-default-400">
-          {sub}
-          {stillFollowing === false && !isMarked ? " · non lo segui" : ""}
-        </span>
+        {/* Su mobile due righe corte (uscita / da quando seguiva), da sm una. */}
+        <p className="text-xs text-default-400">
+          {isMarked ? (
+            "hai smesso di seguirlo"
+          ) : (
+            <>
+              <span className="block sm:inline">
+                uscito il {dateFmt(detectedAt)}
+              </span>
+              {(since || stillFollowing === false) && (
+                <span className="block sm:inline">
+                  <span className="hidden sm:inline"> · </span>
+                  {since ? `seguiva dal ${dateFmt(since)}` : ""}
+                  {since && stillFollowing === false ? " · " : ""}
+                  {stillFollowing === false ? "non lo segui" : ""}
+                </span>
+              )}
+            </>
+          )}
+        </p>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
-        {isMarked ? (
-          <>
-            <span className="text-[10px] text-default-400">
-              hai smesso di seguirlo
-            </span>
-            <Button
-              aria-label={`Annulla: segui ancora ${username}`}
-              className="rounded-xl"
-              size="sm"
-              variant="outline"
-              onPress={() => onToggleMark(username, false)}
-            >
-              Annulla
-            </Button>
-          </>
-        ) : (
-          <>
-            {stillFollowing && (
-              <Button
-                aria-label={`Ho smesso di seguire ${username}`}
-                className="rounded-xl font-semibold"
-                size="sm"
-                variant="danger"
-                onPress={() => onToggleMark(username, true)}
-              >
-                Ho smesso di seguirlo
-              </Button>
-            )}
-            <Button
-              aria-label={`${username}: pagina non disponibile`}
-              className="rounded-xl"
-              size="sm"
-              variant="ghost"
-              onPress={() => onToggleUnavailable(username, true)}
-            >
-              Non disponibile
-            </Button>
-          </>
-        )}
-      </div>
+      {isMarked ? (
+        <Button
+          aria-label={`Annulla: segui ancora ${username}`}
+          className="shrink-0 rounded-xl"
+          size="sm"
+          variant="outline"
+          onPress={() => onToggleMark(username, false)}
+        >
+          Annulla
+        </Button>
+      ) : (
+        stillFollowing && (
+          <Button
+            aria-label={`Ho smesso di seguire ${username}`}
+            className="shrink-0 rounded-xl font-semibold"
+            size="sm"
+            variant="danger"
+            onPress={() => onToggleMark(username, true)}
+          >
+            <span className="sm:hidden">Tolto</span>
+            <span className="hidden sm:inline">Ho smesso di seguirlo</span>
+          </Button>
+        )
+      )}
+      <RowMenu
+        label={`Altre azioni per ${username}`}
+        onAction={(key) => {
+          if (key === "unavailable") onToggleUnavailable(username, true);
+        }}
+      >
+        <Dropdown.Item id="unavailable" textValue="Pagina non disponibile">
+          Pagina non disponibile
+        </Dropdown.Item>
+      </RowMenu>
     </div>
   );
 }
@@ -2360,7 +2503,7 @@ function ExcludedUnfollowerRow({
   onUndo: (username: string, value: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2 px-2 border-b border-default-100 text-sm text-default-400">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 px-2 border-b border-default-100 text-sm text-default-400">
       <a
         className="min-w-0 truncate hover:underline"
         href={`https://instagram.com/${username}`}
@@ -2369,8 +2512,8 @@ function ExcludedUnfollowerRow({
       >
         @{username}
       </a>
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-[10px]">
+      <div className="flex items-center gap-2 ml-auto">
+        <span className="text-xs">
           {manual
             ? "segnato non disponibile"
             : "sparito anche dai seguiti · disattivato"}
