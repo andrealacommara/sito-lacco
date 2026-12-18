@@ -81,6 +81,8 @@ struct NativeSettingsView: View {
             : UIColor(red: 0.761, green: 0.055, blue: 0.302, alpha: 1)
     })
 
+    private let groupedBackground = Color(UIColor.systemGroupedBackground)
+
     var body: some View {
         NavigationStack {
             List {
@@ -97,14 +99,30 @@ struct NativeSettingsView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            // Su iPad e Mac l'elenco a tutta larghezza era dispersivo: colonna
-            // centrata, come nelle Impostazioni di sistema.
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
-            .background(Color(UIColor.systemGroupedBackground))
             .navigationTitle(model.title)
             .compactLargeTitle()
+            // Le righe che scorrono sotto la tab bar (trasparente) sfumano
+            // nello sfondo, come le pagine web dell'app.
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    stops: [
+                        .init(color: groupedBackground.opacity(0), location: 0),
+                        .init(color: groupedBackground, location: 0.35),
+                        .init(color: groupedBackground, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 28)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
         }
+        // Su iPad e Mac l'elenco a tutta larghezza era dispersivo: colonna
+        // centrata (titolo compreso), come nelle Impostazioni di sistema.
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
+        .background(groupedBackground.ignoresSafeArea())
         .tint(brand)
     }
 
