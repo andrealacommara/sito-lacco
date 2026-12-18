@@ -97,7 +97,13 @@ struct NativeSettingsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            // Su iPad e Mac l'elenco a tutta larghezza era dispersivo: colonna
+            // centrata, come nelle Impostazioni di sistema.
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+            .background(Color(UIColor.systemGroupedBackground))
             .navigationTitle(model.title)
+            .compactLargeTitle()
         }
         .tint(brand)
     }
@@ -256,6 +262,19 @@ public class NativeSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
                 UIApplication.shared.open(url)
             }
             call.resolve()
+        }
+    }
+}
+
+// Titolo grande sulla stessa riga della barra (iOS 17+): senza, sopra il titolo
+// restava la riga vuota della navigation bar.
+private extension View {
+    @ViewBuilder
+    func compactLargeTitle() -> some View {
+        if #available(iOS 17.0, *) {
+            self.toolbarTitleDisplayMode(.inlineLarge)
+        } else {
+            self
         }
     }
 }

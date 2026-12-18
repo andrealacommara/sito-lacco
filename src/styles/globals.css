@@ -287,3 +287,26 @@ html[data-native-app="true"] button {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Sfumatura sotto la tab bar nativa: la UITabBar (Liquid Glass su iOS 26+) è
+   trasparente e il testo che ci scorre sotto si sovrapponeva alle etichette.
+   Il fondo della pagina sfuma nello sfondo (nero sulle pagine immersive). */
+html[data-native-app="true"] body::after {
+  content: "";
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: calc(49px + env(safe-area-inset-bottom) + 28px);
+  background: linear-gradient(
+    to top,
+    var(--background) 0%,
+    var(--background) calc(100% - 52px),
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 40;
+}
+
+html[data-native-app="true"][data-force-theme-color] body::after {
+  --background: #000;
+}
