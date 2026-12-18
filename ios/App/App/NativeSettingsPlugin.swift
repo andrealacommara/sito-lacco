@@ -99,30 +99,37 @@ struct NativeSettingsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            // Spazio extra in fondo: a fine scorrimento l'ultima riga resta
+            // sopra la sfumatura.
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 28) }
             .navigationTitle(model.title)
             .compactLargeTitle()
-            // Le righe che scorrono sotto la tab bar (trasparente) sfumano
-            // nello sfondo, come le pagine web dell'app.
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    stops: [
-                        .init(color: groupedBackground.opacity(0), location: 0),
-                        .init(color: groupedBackground, location: 0.35),
-                        .init(color: groupedBackground, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 28)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
         }
         // Su iPad e Mac l'elenco a tutta larghezza era dispersivo: colonna
         // centrata (titolo compreso), come nelle Impostazioni di sistema.
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
         .background(groupedBackground.ignoresSafeArea())
+        // Le righe che scorrono sotto la tab bar (trasparente) sfumano nello
+        // sfondo: sfumatura di 52 pt che parte 28 pt sopra la barra.
+        .overlay {
+            GeometryReader { geo in
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LinearGradient(
+                        colors: [groupedBackground.opacity(0), groupedBackground],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 52)
+                    groupedBackground
+                        .frame(height: max(0, geo.safeAreaInsets.bottom + 28 - 52))
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
         .tint(brand)
     }
 
