@@ -123,7 +123,7 @@ supabase/
 │   ├── admin-sync-resend/    # POST: reconcile subscriber status with the Resend Audience
 │   ├── admin-stats/          # GET: dashboard counters (confirmed, unsubscribed, bounced, new)
 │   ├── admin-instagram-snapshot/  # Daily cron: IG Graph API snapshot (followers + post insights) + net-drop alert; auto-refreshes the token
-│   ├── admin-instagram-export/    # POST: diff a client-parsed IG data export → unfollower/follower events + email (skipped on truncated exports)
+│   ├── admin-instagram-drive-import/ # Cron: import Meta's IG exports from Dropbox → unfollower/follower events + Telegram (skipped on truncated exports)
 │   ├── admin-instagram-stats/     # GET: IG dashboard data (growth series, top posts, unfollowers, relationship lists)
 │   ├── admin-instagram-advice/    # POST: generate data-driven IG advice (Italian) via Google Gemini 2.5 Flash
 │   ├── admin-instagram-mark/      # POST: toggle the "removed" check, or the manual "now follows me" override, on a username

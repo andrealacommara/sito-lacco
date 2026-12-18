@@ -2,9 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import type {
   InstagramAccountTag,
   InstagramDemographics,
-  InstagramExportBody,
   InstagramAccountEngagement,
-  InstagramExportResponse,
   InstagramGrowthPoint,
   InstagramPost,
   InstagramRelationships,
@@ -26,7 +24,6 @@ import {
   Spinner,
   toast,
 } from "@heroui/react";
-import JSZip from "jszip";
 import clsx from "clsx";
 
 import AdminSelect from "@/components/admin/adminSelect";
@@ -80,9 +77,6 @@ import RefreshIcon from "@/assets/icons/refresh.svg?react";
 type SubTab = "dashboard" | "follower" | "contenuti";
 type ContentTab = "generale" | "post" | "reel" | "storie";
 
-const IG_DOWNLOAD_URL =
-  "https://accountscenter.instagram.com/info_and_permissions/dyi/";
-
 const PAGE_SIZE_OPTIONS = [15, 30, 50, 100];
 
 // Tag manuali per classificare i profili "Non ti ricambiano". Instagram non
@@ -107,165 +101,10 @@ const dateFmt = (iso: string | null | undefined) =>
 
 const pct = (n: number | null) => (n == null ? "–" : `${n.toFixed(1)}%`);
 
-type ParsedExport = {
-  followers: { username: string; followedYouAt: string | null }[];
-  following: string[];
-};
-
-type SldEntry = { value: string; timestamp: number | null };
-
-// Forma canonica dello username: minuscolo, senza @ né slash. L'export non è
-// uniforme (lo username arriva da `value`, da `title` o dall'href, con case
-// diverso tra il file follower e quello dei seguiti) e le tabelle hanno la chiave
-// sullo username: senza questa normalizzazione la stessa persona conta due volte
-// e resta per sempre in "non ti ricambiano". Gemella di `normalizeUsername` in
-// supabase/functions/_shared/instagram.ts.
-function normalizeUsername(raw: unknown): string {
-  if (typeof raw !== "string") return "";
-
-  return raw
-    .trim()
-    .replace(/^@+/, "")
-    .replace(/^\/+|\/+$/g, "")
-    .toLowerCase();
-}
-
-// Ricava lo username dall'href Instagram (es. ".../_u/mario.rossi" → "mario.rossi").
-function hrefUsername(href: unknown): string | null {
-  if (typeof href !== "string") return null;
-  const seg = href.split("?")[0].replace(/\/+$/, "").split("/").pop();
-
-  return seg || null;
-}
-
-// Raccoglie ricorsivamente OGNI voce con `string_list_data` ovunque nel JSON.
-// Lo username può stare in `value` (follower), in `title` (seguiti) o ricavato
-// dall'href: l'export Instagram non è uniforme. Indipendente da chiave/annidamento.
-function deepStringListValues(node: unknown, out: SldEntry[]): void {
-  if (Array.isArray(node)) {
-    for (const item of node) deepStringListValues(item, out);
-
-    return;
-  }
-  if (!node || typeof node !== "object") return;
-
-  const obj = node as Record<string, unknown>;
-  const sld = obj.string_list_data;
-
-  if (Array.isArray(sld)) {
-    const title =
-      typeof obj.title === "string" && obj.title.trim()
-        ? obj.title.trim()
-        : null;
-
-    for (const s of sld as {
-      value?: string;
-      href?: string;
-      timestamp?: number;
-    }[]) {
-      const value = normalizeUsername(
-        (typeof s?.value === "string" && s.value) ||
-          title ||
-          hrefUsername(s?.href),
-      );
-
-      if (value) out.push({ value, timestamp: s?.timestamp ?? null });
-    }
-  }
-  for (const k in obj) {
-    if (k !== "string_list_data") deepStringListValues(obj[k], out);
-  }
-}
-
-// Estrae follower (con data) e seguiti da uno ZIP export Instagram, lato client.
-// Un file conta solo se è riconosciuto ESPLICITAMENTE come followers o following,
-// per nome file o per chiave JSON (relationships_followers/relationships_following):
-// la cartella `followers_and_following/` contiene anche close_friends, blocked,
-// restricted, pending_requests… che non devono finire nelle liste.
-async function parseExportZip(file: File): Promise<ParsedExport> {
-  const zip = await JSZip.loadAsync(file);
-
-  const followerMap = new Map<string, string | null>();
-  const followingSet = new Set<string>();
-
-  for (const path of Object.keys(zip.files)) {
-    if (zip.files[path].dir || !/\.json$/i.test(path)) continue;
-
-    const isFollowingFile = /(^|\/)following(_\d+)?\.json$/i.test(path);
-    const isFollowersFile = /(^|\/)followers(_\d+)?\.json$/i.test(path);
-
-    // Parsa solo i file plausibili (evita media/ads pesanti).
-    if (
-      !isFollowingFile &&
-      !isFollowersFile &&
-      !/followers_and_following/i.test(path)
-    ) {
-      continue;
-    }
-
-    let json: unknown;
-
-    try {
-      json = JSON.parse(await zip.files[path].async("string"));
-    } catch {
-      continue;
-    }
-
-    const obj =
-      json && typeof json === "object" && !Array.isArray(json)
-        ? (json as Record<string, unknown>)
-        : null;
-    const followingArr = obj?.relationships_following;
-    const followersArr = obj?.relationships_followers;
-
-    const isFollowing = isFollowingFile || Array.isArray(followingArr);
-    const isFollowers = isFollowersFile || Array.isArray(followersArr);
-
-    // Né l'uno né l'altro: è uno degli altri file della cartella, si ignora.
-    if (!isFollowing && !isFollowers) continue;
-
-    const values: SldEntry[] = [];
-
-    if (isFollowing) {
-      deepStringListValues(followingArr ?? json, values);
-      for (const e of values) followingSet.add(e.value);
-    } else {
-      deepStringListValues(followersArr ?? json, values);
-      for (const e of values) {
-        // Se lo stesso username compare più volte tengo la data, non il null.
-        const prev = followerMap.get(e.value);
-        const next = e.timestamp
-          ? new Date(e.timestamp * 1000).toISOString()
-          : null;
-
-        if (prev == null) followerMap.set(e.value, next);
-      }
-    }
-  }
-
-  if (followerMap.size === 0) {
-    throw new Error(
-      'Nessun file followers nel pacchetto. Assicurati di esportare "Follower e seguiti" in JSON.',
-    );
-  }
-
-  return {
-    followers: [...followerMap.entries()].map(([username, followedYouAt]) => ({
-      username,
-      followedYouAt,
-    })),
-    following: [...followingSet],
-  };
-}
-
 export default function InstagramSection({ session }: { session: Session }) {
   const [subTab, setSubTab] = useState<SubTab>("dashboard");
   const [stats, setStats] = useState<InstagramStatsResponse | null>(null);
 
-  const [dragOver, setDragOver] = useState(false);
-  const [parsing, setParsing] = useState(false);
-  const [exportResult, setExportResult] =
-    useState<InstagramExportResponse | null>(null);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [tags, setTags] = useState<Record<string, InstagramAccountTag>>({});
@@ -373,7 +212,7 @@ export default function InstagramSection({ session }: { session: Session }) {
   );
 
   // "Ora mi segue": correzione manuale del buco tra due export. La Graph API non
-  // espone la lista follower, quindi finché non ricarichi lo ZIP nessuno può
+  // espone la lista follower, quindi fino al prossimo export completo nessuno può
   // sapere che quel profilo ha ricominciato a seguirti. Il prossimo export
   // completo azzera l'override e torna a essere la fonte di verità.
   const toggleOverride = useCallback(
@@ -471,73 +310,6 @@ export default function InstagramSection({ session }: { session: Session }) {
     fetchStats();
   }, [fetchStats]);
 
-  const handleZip = async (file: File) => {
-    setParsing(true);
-    setExportResult(null);
-    try {
-      const { followers, following } = await parseExportZip(file);
-
-      if (followers.length === 0) {
-        toast.danger("Nessun follower trovato nel file");
-
-        return;
-      }
-
-      // I non-mutuals vengono calcolati lato server (persistenti) dopo l'upload.
-      // Senza la lista "Seguiti" il server riusa quella dell'ultimo export: le
-      // relazioni restano calcolabili, ma il lato "chi segui" è vecchio.
-      if (following.length === 0) {
-        toast.danger(
-          "Lista 'Seguiti' non trovata nell'export: le relazioni useranno i seguiti dell'export precedente. Riscarica includendo anche i Seguiti.",
-        );
-      }
-
-      const body: InstagramExportBody = {
-        followers,
-        following: following.map((username) => ({ username })),
-      };
-      const res = await fetch(`${EF_BASE}/admin-instagram-export`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as InstagramExportResponse;
-
-      if (data.ok) {
-        setExportResult(data);
-        if (data.partial) {
-          toast.danger(
-            `Export incompleto (${data.got} nomi su ${data.expected} follower): snapshot salvato, diff non calcolato.`,
-          );
-        } else {
-          toast.success(
-            data.isFirstSnapshot
-              ? `Primo snapshot salvato (${data.total} follower)`
-              : `Diff completato: ${data.unfollowers?.length ?? 0} unfollower`,
-          );
-        }
-        fetchStats();
-      } else {
-        toast.danger(data.error ?? "Errore durante l'upload");
-      }
-    } catch (e) {
-      toast.danger(e instanceof Error ? e.message : "File non valido");
-    } finally {
-      setParsing(false);
-    }
-  };
-
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-
-    if (file) handleZip(file);
-  };
-
   const handleManualSnapshot = async () => {
     setSnapshotLoading(true);
     try {
@@ -594,18 +366,12 @@ export default function InstagramSection({ session }: { session: Session }) {
 
       {subTab === "follower" && (
         <FollowerView
-          dragOver={dragOver}
-          exportResult={exportResult}
           marked={marked}
           overrides={overrides}
-          parsing={parsing}
-          setDragOver={setDragOver}
           stats={stats}
           tags={tags}
-          onDrop={onDrop}
-          onPick={handleZip}
-          onSetTag={setTag}
           unavailable={unavailable}
+          onSetTag={setTag}
           onToggleMark={toggleMark}
           onToggleOverride={toggleOverride}
           onToggleUnavailable={toggleUnavailable}
@@ -1676,12 +1442,6 @@ function DemographicsSection({ demo }: { demo: InstagramDemographics }) {
 // ── Follower ──────────────────────────────────────────────────────────────────
 
 function FollowerView({
-  parsing,
-  dragOver,
-  setDragOver,
-  onDrop,
-  onPick,
-  exportResult,
   stats,
   marked,
   overrides,
@@ -1692,12 +1452,6 @@ function FollowerView({
   onToggleUnavailable,
   onSetTag,
 }: {
-  parsing: boolean;
-  dragOver: boolean;
-  setDragOver: (v: boolean) => void;
-  onDrop: (e: React.DragEvent) => void;
-  onPick: (file: File) => void;
-  exportResult: InstagramExportResponse | null;
   stats: InstagramStatsResponse | null;
   marked: Set<string>;
   overrides: Set<string>;
@@ -1858,111 +1612,10 @@ function FollowerView({
         </div>
 
         <p className="text-sm text-default-500 leading-relaxed">
-          Richiedi l&apos;export <strong>&quot;Follower e seguiti&quot;</strong>{" "}
-          (formato JSON){" "}
-          <a
-            className="text-danger underline"
-            href={IG_DOWNLOAD_URL}
-            rel="noreferrer"
-            target="_blank"
-          >
-            direttamente da qui
-          </a>
-          , poi trascina qui lo ZIP.
+          Gli unfollower arrivano in automatico dagli export di Meta su Dropbox:
+          a ogni export completo il confronto parte da solo e la notifica arriva
+          su Telegram.
         </p>
-
-        <div className="relative">
-          <label
-            className={clsx(
-              "flex flex-col items-center justify-center gap-2 w-full h-44 rounded-lg border-2 border-dashed transition-colors cursor-pointer bg-default-50",
-              dragOver
-                ? "border-danger bg-danger-soft/40"
-                : "border-default-200 hover:border-default-400",
-            )}
-            htmlFor="ig-zip-upload"
-            onDragLeave={() => setDragOver(false)}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(true);
-            }}
-            onDrop={onDrop}
-          >
-            {parsing ? (
-              <>
-                <Spinner size="sm" />
-                <span className="text-xs text-default-400">Elaborazione…</span>
-              </>
-            ) : (
-              <>
-                <span className="text-default-400 text-3xl leading-none">
-                  +
-                </span>
-                <span className="text-sm text-default-500">
-                  Trascina lo ZIP o clicca per selezionarlo
-                </span>
-              </>
-            )}
-          </label>
-          <input
-            accept=".zip,application/zip"
-            className="hidden"
-            id="ig-zip-upload"
-            type="file"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-
-              if (file) onPick(file);
-              e.target.value = "";
-            }}
-          />
-        </div>
-
-        {exportResult && (
-          <div className="rounded-xl border border-default-100 bg-default-50 p-4 flex flex-col gap-3">
-            {exportResult.partial ? (
-              <p className="text-sm text-warning leading-relaxed">
-                Export incompleto: <strong>{exportResult.got}</strong> nomi
-                trovati a fronte di <strong>{exportResult.expected}</strong>{" "}
-                follower reali. Lo snapshot è stato salvato, ma il confronto con
-                il precedente <strong>non</strong> è stato calcolato: da un file
-                troncato uscirebbero centinaia di falsi unfollower, permanenti.
-                Riscarica l&apos;export su{" "}
-                <strong>&quot;Da sempre&quot;</strong> e ricaricalo.
-              </p>
-            ) : exportResult.isFirstSnapshot ? (
-              <p className="text-sm text-default-600">
-                Primo snapshot salvato con <strong>{exportResult.total}</strong>{" "}
-                follower. Carica un nuovo export più avanti per vedere il diff.
-              </p>
-            ) : (
-              <>
-                <div className="flex gap-3">
-                  <StatCard
-                    color="danger"
-                    label="Unfollower"
-                    value={exportResult.unfollowers?.length ?? 0}
-                  />
-                  <StatCard
-                    color="success"
-                    label="Nuovi follower"
-                    value={exportResult.gained ?? 0}
-                  />
-                </div>
-                {(exportResult.unfollowers?.length ?? 0) > 0 && (
-                  <div className="flex flex-col">
-                    {exportResult.unfollowers!.map((u) => (
-                      <UserRow
-                        key={u.username}
-                        sub={u.since ? `seguiva dal ${dateFmt(u.since)}` : "—"}
-                        username={u.username}
-                      />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
 
         {/* Card relazioni: sempre presente, non dipende dall'upload */}
         <RelationshipsCard
@@ -2307,9 +1960,8 @@ function RelationshipsCard({
 
       {!relationships?.available ? (
         <p className="text-xs text-default-400 py-6 text-center leading-relaxed">
-          Carica un export che includa <strong>Follower</strong> e{" "}
-          <strong>Seguiti</strong> per vedere chi ti ricambia, chi no e chi ti
-          segue senza essere ricambiato.
+          Le liste compaiono dopo il primo export automatico che include{" "}
+          <strong>Follower</strong> e <strong>Seguiti</strong>.
         </p>
       ) : (
         <>
@@ -2317,9 +1969,9 @@ function RelationshipsCard({
             <p className="text-xs text-default-500 leading-relaxed rounded-lg bg-warning-soft/30 border border-warning/40 p-3">
               L&apos;ultimo export conteneva molti meno follower di quelli reali
               (probabilmente richiesto con un <strong>periodo ristretto</strong>
-              ): le liste qui sotto contengono falsi positivi. Riscarica
-              l&apos;export su <strong>&quot;Da sempre&quot;</strong> e
-              ricaricalo.
+              ): le liste qui sotto contengono falsi positivi. Controlla che
+              l&apos;export programmato su Meta sia impostato su{" "}
+              <strong>&quot;Da sempre&quot;</strong>.
             </p>
           )}
 

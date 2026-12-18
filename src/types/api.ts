@@ -238,26 +238,6 @@ export type InstagramStatsResponse = {
   error?: string;
 };
 
-// POST /functions/v1/admin-instagram-export
-// Il client estrae le liste dallo ZIP (JSZip) e invia solo il JSON pulito.
-export type InstagramExportBody = {
-  followers: { username: string; followedYouAt: string | null }[];
-  following?: { username: string }[];
-};
-export type InstagramExportResponse = {
-  ok: boolean;
-  snapshotId?: number;
-  isFirstSnapshot?: boolean;
-  total?: number;
-  gained?: number;
-  // true se l'export era troncato: snapshot salvato ma diff/eventi non scritti.
-  partial?: boolean;
-  expected?: number | null; // follower reali dell'account
-  got?: number | null; // nomi trovati nell'export
-  unfollowers?: { username: string; since: string | null }[];
-  error?: string;
-};
-
 // POST /functions/v1/admin-instagram-snapshot (trigger manuale dall'admin)
 export type InstagramSnapshotResponse = {
   ok: boolean;

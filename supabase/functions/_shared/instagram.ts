@@ -653,7 +653,7 @@ async function fetchMediaInsights(
 // follower e quello dei seguiti. Le tabelle hanno la chiave sullo username, quindi
 // senza una forma canonica la stessa persona compare due volte e resta per sempre
 // nella lista "non ti ricambia". Forma canonica = minuscolo, senza @ né slash.
-// Stessa normalizzazione applicata lato client in `parseExportZip`.
+// Stessa normalizzazione applicata dal parser degli export (instagramExportParse.ts).
 export function normalizeUsername(raw: unknown): string {
   if (typeof raw !== "string") return "";
 
