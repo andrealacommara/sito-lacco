@@ -98,12 +98,12 @@ export function useNativeApp() {
       void initAppUpdater();
 
       // Link universali https://www.lacco.it/... aperti dall'esterno (Messaggi,
-      // Instagram, email) → stessa pagina dentro l'app.
+      // Instagram, email) e link lacco://app/<percorso> → stessa pagina nell'app.
       await App.addListener("appUrlOpen", ({ url }) => {
         try {
           const { pathname, search } = new URL(url);
 
-          navigate(`${pathname}${search}`);
+          navigate(`${pathname || "/"}${search}`);
         } catch {
           /* URL non valido: si ignora */
         }
