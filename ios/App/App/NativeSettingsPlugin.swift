@@ -194,7 +194,7 @@ public class NativeSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
         let controller = UIHostingController(rootView: NativeSettingsView(model: model))
         controller.view.translatesAutoresizingMaskIntoConstraints = false
         // La tab bar nativa copre il fondo: la lista deve poter scorrere oltre.
-        controller.additionalSafeAreaInsets.bottom = 49
+        controller.additionalSafeAreaInsets.bottom = PillTabBar.height - PillTabBar.safeAreaOverlap
         parent.addChild(controller)
         view.addSubview(controller.view)
         NSLayoutConstraint.activate([
@@ -227,7 +227,7 @@ public class NativeSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
             host.view.isHidden = false
             view.bringSubviewToFront(host.view)
             // La tab bar resta sopra la schermata.
-            if let tabBar = view.subviews.first(where: { $0 is UITabBar }) {
+            if let tabBar = view.subviews.first(where: { $0 is PillTabBar }) {
                 view.bringSubviewToFront(tabBar)
             }
             call.resolve()
