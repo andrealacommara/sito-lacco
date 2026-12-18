@@ -5,6 +5,7 @@ import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
 import { Button } from "@heroui/react";
+import clsx from "clsx";
 
 import heroLacco from "@/assets/images/lacco/heroLacco.avif";
 import {
@@ -22,6 +23,9 @@ import YoutubeEmbed from "@/components/youtubeEmbed";
 import { Logo } from "@/components/icons";
 import { useThemeColor } from "@/lib/themeColor";
 import NotFoundPage from "@/pages/notFoundPage";
+import { isNativeApp, openExternal } from "@/lib/native";
+import { addLiveToCalendar } from "@/lib/calendar";
+import AppTabBar from "@/components/appTabBar";
 
 // ============================ ANIMAZIONI ============================ //
 const fadeUp = (delay: number) => ({
@@ -316,13 +320,24 @@ function UpcomingSection({ event }: { event: LiveEvent }) {
           className="rounded-2xl font-semibold text-base h-14"
           size="lg"
           variant="danger"
-          onPress={() =>
-            window.open(event.ticketUrl, "_blank", "noopener,noreferrer")
-          }
+          onPress={() => void openExternal(event.ticketUrl)}
         >
           <TicketIcon />
           Acquista i biglietti
         </Button>
+        {/* Solo app iOS: editor evento di sistema già compilato */}
+        {isNativeApp && (
+          <Button
+            aria-label="Aggiungi al calendario"
+            className="rounded-2xl font-semibold text-base h-12"
+            size="lg"
+            variant="tertiary"
+            onPress={() => void addLiveToCalendar(event)}
+          >
+            <CalendarIcon />
+            Aggiungi al calendario
+          </Button>
+        )}
       </motion.div>
 
       {/* Dettagli */}
@@ -549,7 +564,14 @@ export default function EventPage() {
         <div className="absolute inset-0 bg-black/40" />
       </div>
 
-      <div className="relative min-h-screen flex flex-col gap-6">
+      <div
+        className={clsx(
+          "relative min-h-screen flex flex-col gap-6",
+          // App iOS: spazio per notch/Dynamic Island e per la tab bar
+          isNativeApp &&
+            "pt-[env(safe-area-inset-top)] pb-[calc(3.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         {/* Header: logo centrato cliccabile → home */}
         <header className="flex items-center justify-center px-5 pt-6 pb-2">
           <Link
@@ -571,6 +593,7 @@ export default function EventPage() {
           {otherEvents.length > 0 && <OtherLiveSection events={otherEvents} />}
         </main>
       </div>
+      {isNativeApp && <AppTabBar />}
     </>
   );
 }

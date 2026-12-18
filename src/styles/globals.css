@@ -264,3 +264,26 @@ html[data-force-theme-color],
 html[data-force-theme-color] body {
   background-color: #000;
 }
+
+/* ====================== APP iOS (modalità app) ======================
+   data-native-app è impostato da initNativeApp (src/lib/nativeApp.ts) solo
+   dentro l'app: il sito web non cambia. Testo UI nel font di sistema (SF Pro),
+   niente evidenziazione grigia al tocco né menu "apri link" col long press,
+   come nelle app native. I titoli display (Playfair/Lora) restano del brand. */
+html[data-native-app="true"] body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-native-app="true"] a,
+html[data-native-app="true"] button,
+html[data-native-app="true"] img {
+  -webkit-touch-callout: none;
+}
+
+html[data-native-app="true"] nav,
+html[data-native-app="true"] button {
+  -webkit-user-select: none;
+  user-select: none;
+}

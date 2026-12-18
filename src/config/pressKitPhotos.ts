@@ -1,5 +1,7 @@
 import type { ImageLikeImport } from "@/components/smartImage";
 
+import { webAssetUrl } from "@/lib/native";
+
 // Stessa strategia della gallery live: si tengono solo gli ORIGINALI in HQ;
 // la versione leggera mostrata a video è generata da imagetools, mentre il
 // download serve il file originale.
@@ -23,6 +25,6 @@ export const pressKitPhotos: PressKitPhoto[] = Object.keys(displayModules)
   .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
   .map((p, i) => ({
     src: displayModules[p],
-    downloadUrl: originalModules[p],
+    downloadUrl: webAssetUrl(originalModules[p]),
     alt: `Lacco — Foto stampa ${i + 1}`,
   }));

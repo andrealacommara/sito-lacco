@@ -4,6 +4,7 @@ import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
 import { Button, Card, CardContent } from "@heroui/react";
+import clsx from "clsx";
 
 import {
   getAlbumForSong,
@@ -28,6 +29,8 @@ import {
 } from "@/components/icons";
 import { useThemeColor } from "@/lib/themeColor";
 import NotFoundPage from "@/pages/notFoundPage";
+import AppTabBar from "@/components/appTabBar";
+import { isNativeApp } from "@/lib/native";
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 24 },
@@ -184,7 +187,14 @@ export default function ReleasePage() {
       </div>
 
       {/* Contenuto principale */}
-      <div className="relative min-h-screen flex flex-col">
+      <div
+        className={clsx(
+          "relative min-h-screen flex flex-col",
+          // App iOS: spazio per notch/Dynamic Island e per la tab bar
+          isNativeApp &&
+            "pt-[env(safe-area-inset-top)] pb-[calc(3.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         {/* Header: logo centrato cliccabile → home */}
         <header className="flex items-center justify-center px-5 pt-6 pb-2">
           <Link
@@ -208,6 +218,7 @@ export default function ReleasePage() {
           <LiveSection release={release} />
         )}
       </div>
+      {isNativeApp && <AppTabBar />}
     </>
   );
 }

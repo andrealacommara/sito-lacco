@@ -32,9 +32,11 @@ import RefreshIcon from "@/assets/icons/refresh.svg?react";
 import InstagramTabIcon from "@/assets/icons/tab-instagram.svg?react";
 import NewsletterTabIcon from "@/assets/icons/tab-newsletter.svg?react";
 import TemplateTabIcon from "@/assets/icons/tab-template.svg?react";
+import PushTabIcon from "@/assets/icons/tab-push.svg?react";
 import RichTextEditor from "@/components/richTextEditor";
 import TemplateStudio from "@/components/admin/templateStudio";
 import InstagramSection from "@/components/admin/instagramSection";
+import PushSection from "@/components/admin/pushSection";
 import AdminSelect from "@/components/admin/adminSelect";
 import MfaChallenge from "@/components/admin/mfaChallenge";
 import MfaSetup from "@/components/admin/mfaSetup";
@@ -43,7 +45,7 @@ import { supabase, EF_BASE } from "@/lib/supabase";
 import { broadcastEmailHtml } from "@/emails/templates";
 
 type View = "login" | "check-email" | "mfa" | "dashboard";
-type Section = "newsletter" | "template" | "instagram";
+type Section = "newsletter" | "notifiche" | "template" | "instagram";
 type Tab = "subscribers" | "broadcast" | "individuale";
 type FilterStatus = "" | "confirmed" | "unsubscribed" | "bounced";
 type SortBy = "email" | "status" | "source" | "createdAt";
@@ -75,6 +77,7 @@ const PAGE_SIZE_OPTIONS = [15, 30, 50, 100];
 const MAIN_TABS: [Section, string, typeof InstagramTabIcon][] = [
   ["instagram", "Instagram", InstagramTabIcon],
   ["newsletter", "Newsletter", NewsletterTabIcon],
+  ["notifiche", "Notifiche", PushTabIcon],
   ["template", "Template", TemplateTabIcon],
 ];
 
@@ -705,7 +708,7 @@ export default function AdminPage() {
           </Button>
         </div>
         <div className="max-w-4xl py-6 mx-auto flex flex-col gap-6">
-          {/* Section bar (main tabs): Instagram | Newsletter | Template
+          {/* Section bar (main tabs): Instagram | Newsletter | Notifiche | Template
               Su mobile solo icone, da sm in su icone + label. */}
           <div className="flex gap-1.5 sm:gap-2 rounded-2xl bg-default-100 p-1.5">
             {MAIN_TABS.map(([key, label, Icon]) => (
@@ -723,6 +726,10 @@ export default function AdminPage() {
           </div>
 
           {section === "template" && <TemplateStudio />}
+
+          {section === "notifiche" && session && (
+            <PushSection session={session} />
+          )}
 
           {section === "instagram" && session && (
             <InstagramSection session={session} />
