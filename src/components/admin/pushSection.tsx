@@ -46,7 +46,7 @@ export default function PushSection({ session }: { session: Session }) {
   const [topic, setTopic] = useState<PushTopicKey>("release");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState("/");
   const [sending, setSending] = useState<"test" | "all" | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
 
@@ -58,23 +58,44 @@ export default function PushSection({ session }: { session: Session }) {
     [session.access_token],
   );
 
-  // Pagine dell'app da aprire al tap: release e live dal catalogo (fonte unica).
-  const linkOptions = useMemo(
-    () => [
-      { key: "", label: "Home" },
-      { key: "/musica", label: "Musica" },
-      { key: "/live", label: "Live" },
-      ...catalog.map((r) => ({
-        key: `/${r.slug}`,
-        label: `${r.kind}: ${r.title}`,
-      })),
-      ...liveEventsData.map((e) => ({
-        key: `/live/${e.slug}`,
-        label: `Live: ${e.title}`,
-      })),
-    ],
-    [],
-  );
+  // Pagine dell'app da aprire al tap, in due livelli: tipo (Pagine, Singoli,
+  // EP, Album, Concerti) e voce specifica. Release e live dal catalogo (fonte unica).
+  const linkGroups = useMemo(() => {
+    const releases = (kind: string) =>
+      catalog
+        .filter((r) => r.kind === kind)
+        .map((r) => ({ key: `/${r.slug}`, label: r.title }));
+    const groups = [
+      {
+        key: "pages",
+        label: "Pagine",
+        items: [
+          { key: "/", label: "Home" },
+          { key: "/musica", label: "Musica" },
+          { key: "/live", label: "Live" },
+          { key: "/chi-sono", label: "Su Lacco" },
+          { key: "/newsletter", label: "Newsletter" },
+          { key: "/contatti", label: "Contatti" },
+        ],
+      },
+      { key: "single", label: "Singoli", items: releases("Singolo") },
+      { key: "ep", label: "EP", items: releases("EP") },
+      { key: "album", label: "Album", items: releases("Album") },
+      {
+        key: "live",
+        label: "Concerti",
+        items: liveEventsData.map((e) => ({
+          key: `/live/${e.slug}`,
+          label: e.title,
+        })),
+      },
+    ];
+
+    return groups.filter((g) => g.items.length > 0);
+  }, []);
+  const [linkGroup, setLinkGroup] = useState("pages");
+  const linkItems =
+    linkGroups.find((g) => g.key === linkGroup)?.items ?? linkGroups[0].items;
 
   // Incrementato dopo ogni invio per ricaricare contatori e storico.
   const [reloadKey, setReloadKey] = useState(0);
@@ -125,7 +146,8 @@ export default function PushSection({ session }: { session: Session }) {
       if (!test) {
         setTitle("");
         setBody("");
-        setUrl("");
+        setLinkGroup("pages");
+        setUrl("/");
       }
       setReloadKey((k) => k + 1);
     } catch {
@@ -205,12 +227,26 @@ export default function PushSection({ session }: { session: Session }) {
         </TextField>
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Apri al tocco</p>
-          <AdminSelect
-            aria-label="Pagina da aprire"
-            options={linkOptions}
-            selectedKey={url}
-            onSelectionChange={(k) => setUrl(typeof k === "string" ? k : "")}
-          />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <AdminSelect
+              aria-label="Tipo di pagina da aprire"
+              options={linkGroups.map((g) => ({ key: g.key, label: g.label }))}
+              selectedKey={linkGroup}
+              onSelectionChange={(k) => {
+                const group = linkGroups.find((g) => g.key === k);
+
+                if (!group) return;
+                setLinkGroup(group.key);
+                setUrl(group.items[0].key);
+              }}
+            />
+            <AdminSelect
+              aria-label="Pagina da aprire"
+              options={linkItems}
+              selectedKey={url}
+              onSelectionChange={(k) => typeof k === "string" && setUrl(k)}
+            />
+          </div>
         </div>
 
         {/* Anteprima stile banner iOS */}
