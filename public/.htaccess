@@ -134,3 +134,14 @@ Header set Access-Control-Allow-Origin "capacitor://localhost"
 Header set Cache-Control "no-cache, no-store, must-revalidate"
 </Files>
 </IfModule>
+
+# ====================== UNIVERSAL LINKS (APP iOS) ======================
+# /.well-known/apple-app-site-association: i link a www.lacco.it aprono l'app
+# se installata. Il file non ha estensione: Apple lo vuole come JSON, servito
+# direttamente (niente redirect) e senza cache lunga.
+<Files "apple-app-site-association">
+ForceType application/json
+<IfModule mod_headers.c>
+Header set Cache-Control "public, max-age=3600"
+</IfModule>
+</Files>

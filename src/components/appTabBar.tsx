@@ -75,9 +75,13 @@ export function useNativeTabBar() {
 
     void NativeTabBar.show({ items: APP_TABS });
     const handle = NativeTabBar.addListener("select", ({ id }) => {
-      // Tocco sulla tab già attiva: torna alla radice della sezione e in cima.
-      navigateRef.current(id);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // Già sulla radice della sezione: solo in cima, senza una seconda voce in
+      // cronologia (lo swipe indietro sembrerebbe non fare nulla).
+      if (window.location.pathname === id) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        navigateRef.current(id);
+      }
     });
 
     // La tab bar segue il tema del sito (non quello di sistema).

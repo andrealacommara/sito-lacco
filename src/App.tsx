@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Suspense, useEffect } from "react";
 
 import {
@@ -20,15 +20,12 @@ import {
 } from "@/routes/pages";
 import { useNativeApp } from "@/lib/nativeApp";
 import { isNativeApp } from "@/lib/native";
+import { useScrollPosition } from "@/utils/useScrollPosition";
 
 function App() {
-  const location = useLocation();
-
   useNativeApp();
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location.pathname]);
+  useScrollPosition();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
