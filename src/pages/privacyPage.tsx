@@ -76,36 +76,51 @@ export default function PrivacyPage() {
                 <li>Indirizzo email (obbligatorio)</li>
                 <li>Nome (facoltativo)</li>
               </ul>
+              <p className="mt-3">
+                Tramite il modulo contatti vengono raccolti nome, indirizzo
+                email e testo del messaggio.
+              </p>
             </Section>
 
             <Section title="Finalità del trattamento">
               <p>
-                I dati sono trattati esclusivamente per l&apos;invio di
-                aggiornamenti sulle uscite musicali, eventi e notizie relative a
-                Lacco.
+                I dati della newsletter sono trattati esclusivamente per
+                l&apos;invio di aggiornamenti sulle uscite musicali, eventi e
+                notizie relative a Lacco. I dati del modulo contatti sono usati
+                solo per rispondere alla richiesta.
               </p>
             </Section>
 
             <Section title="Base giuridica">
               <p>
-                Il trattamento si basa sul consenso esplicito
+                Per la newsletter il trattamento si basa sul consenso esplicito
                 dell&apos;interessato (art. 6, par. 1, lett. a del Regolamento
                 UE 2016/679 — GDPR), prestato al momento dell&apos;iscrizione.
+                Per il modulo contatti si basa sul legittimo interesse a
+                rispondere a chi scrive (art. 6, par. 1, lett. f GDPR).
               </p>
             </Section>
 
             <Section title="Conservazione dei dati">
               <p>
-                I dati sono conservati fino alla revoca del consenso da parte
-                dell&apos;interessato. È possibile disiscriversi in qualsiasi
-                momento tramite il link presente in ogni email o scrivendo a{" "}
+                I dati della newsletter sono conservati fino alla revoca del
+                consenso da parte dell&apos;interessato. È possibile
+                disiscriversi in qualsiasi momento tramite il link presente in
+                ogni email o scrivendo a{" "}
                 <a
                   className="text-primary hover:underline"
                   href="mailto:management@lacco.it"
                 >
                   management@lacco.it
                 </a>
-                .
+                . I messaggi del modulo contatti arrivano via email e sono
+                conservati per il tempo necessario a gestire la richiesta.
+              </p>
+              <p className="mt-3">
+                Per prevenire abusi, quando si inviano i moduli o si attivano le
+                notifiche viene registrato temporaneamente l&apos;indirizzo IP
+                (legittimo interesse, art. 6, par. 1, lett. f GDPR), cancellato
+                in modo automatico entro poche ore.
               </p>
             </Section>
 
@@ -120,7 +135,7 @@ export default function PrivacyPage() {
               <p className="mt-3">
                 Base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR),
                 dato attivando le notifiche. Puoi revocarlo in qualsiasi momento
-                dalla scheda &quot;Altro&quot; dell&apos;app o dalle
+                dalla scheda &quot;Impostazioni&quot; dell&apos;app o dalle
                 impostazioni di iOS: disattivando tutte le categorie il token
                 viene cancellato subito. Viene cancellato anche quando Apple lo
                 segnala come non più valido, per esempio se disinstalli
@@ -130,12 +145,45 @@ export default function PrivacyPage() {
               </p>
             </Section>
 
-            <Section title="Responsabile del trattamento">
+            <Section title="Contenuti di terze parti">
+              <p>
+                Il sito e l&apos;app incorporano il player di{" "}
+                <strong>Spotify</strong> e i video di <strong>YouTube</strong>{" "}
+                (in modalità di privacy avanzata, caricati solo quando scegli di
+                vederli). Quando questi contenuti vengono caricati, i rispettivi
+                fornitori possono ricevere dati tecnici come l&apos;indirizzo IP
+                e trattarli secondo le proprie informative:{" "}
+                <a
+                  className="text-primary hover:underline"
+                  href="https://www.spotify.com/it/legal/privacy-policy/"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Spotify
+                </a>{" "}
+                e{" "}
+                <a
+                  className="text-primary hover:underline"
+                  href="https://policies.google.com/privacy?hl=it"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Google
+                </a>
+                .
+              </p>
+            </Section>
+
+            <Section title="Responsabili del trattamento">
               <p>
                 I dati sono archiviati su infrastruttura fornita da{" "}
                 <strong>Supabase Inc.</strong>, con server situati
                 nell&apos;Unione Europea. Supabase agisce in qualità di
                 responsabile del trattamento ai sensi dell&apos;art. 28 GDPR.
+              </p>
+              <p className="mt-3">
+                Le email della newsletter e del modulo contatti sono inviate
+                tramite <strong>Resend</strong>.
               </p>
             </Section>
 
