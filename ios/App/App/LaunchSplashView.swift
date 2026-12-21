@@ -73,10 +73,28 @@ final class LaunchSplashView: UIView {
     private func build(dark: Bool) {
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         let ink: UIColor = dark ? .white : .black
-        let now = CACurrentMediaTime()
+        let w = bounds.width, h = bounds.height
+
+        // Le immagini sfocate si preparano prima di far partire il tempo: con il
+        // calcolo dentro l'animazione l'inizio del disegno delle onde andava perso.
+        guard let base = UIImage(named: "SplashLogo") else { return }
+        let logoW = min(w * 0.56, 320)
+        let logoH = logoW * base.size.height / base.size.width
+        // Margine attorno al logo: sfocatura e bagliore non vengono tagliati ai bordi.
+        let pad = logoW * 0.25
+        let box = CGSize(width: logoW + pad * 2, height: logoH + pad * 2)
+        let scale = window?.screen.scale ?? 3
+        let sharp = Self.render(base, color: ink, size: CGSize(width: logoW, height: logoH), pad: pad, scale: scale)
+        let blurred = Self.blur(sharp, radius: 22 * scale * logoW / 300)
+        let glow = Self.blur(
+            Self.render(base, color: red, size: CGSize(width: logoW, height: logoH), pad: pad, scale: scale),
+            radius: 14 * scale * logoW / 300
+        )
+
+        // Piccolo margine: il primo frame parte con l'onda ancora vuota.
+        let now = CACurrentMediaTime() + 0.15
 
         // ---------- Onde ----------
-        let w = bounds.width, h = bounds.height
         let k = min(w, 700) / 540 * 1.6
         for (i, wave) in Self.waves.enumerated() {
             let from = wavePath(wave, width: w, height: h, scale: k, time: 40)
@@ -146,24 +164,9 @@ final class LaunchSplashView: UIView {
         }
 
         // ---------- Logo ----------
-        guard let base = UIImage(named: "SplashLogo") else { return }
-        let logoW = min(w * 0.56, 320)
-        let logoH = logoW * base.size.height / base.size.width
-        // Margine attorno al logo: sfocatura e bagliore non vengono tagliati ai bordi.
-        let pad = logoW * 0.25
-        let box = CGSize(width: logoW + pad * 2, height: logoH + pad * 2)
-
         logoContainer.frame = CGRect(x: (w - box.width) / 2, y: (h - box.height) / 2, width: box.width, height: box.height)
         logoContainer.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
         addSubview(logoContainer)
-
-        let scale = window?.screen.scale ?? 3
-        let sharp = Self.render(base, color: ink, size: CGSize(width: logoW, height: logoH), pad: pad, scale: scale)
-        let blurred = Self.blur(sharp, radius: 22 * scale * logoW / 300)
-        let glow = Self.blur(
-            Self.render(base, color: red, size: CGSize(width: logoW, height: logoH), pad: pad, scale: scale),
-            radius: 14 * scale * logoW / 300
-        )
 
         let glowView = UIImageView(image: glow)
         let blurView = UIImageView(image: blurred)
