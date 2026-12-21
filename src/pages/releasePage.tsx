@@ -31,6 +31,7 @@ import {
 import { useThemeColor } from "@/lib/themeColor";
 import NotFoundPage from "@/pages/notFoundPage";
 import AppTabBar from "@/components/appTabBar";
+import ShareButton from "@/components/shareButton";
 import { isNativeApp } from "@/lib/native";
 import { useFirstVisit } from "@/utils/useFirstVisit";
 
@@ -199,7 +200,7 @@ export default function ReleasePage() {
         )}
       >
         {/* Header: logo centrato cliccabile → home */}
-        <header className="flex items-center justify-center px-5 pt-6 pb-2">
+        <header className="relative flex items-center justify-center px-5 pt-6 pb-2">
           <Link
             aria-label="Torna a lacco.it"
             className="flex items-center text-white transition-colors duration-300 hover:text-danger"
@@ -207,6 +208,12 @@ export default function ReleasePage() {
           >
             <Logo />
           </Link>
+          {isNativeApp && (
+            <ShareButton
+              title={`${release.title} — Lacco`}
+              url={canonicalUrl}
+            />
+          )}
         </header>
 
         {/* initial={false}: tornando sulla pagina le animazioni non ripartono */}

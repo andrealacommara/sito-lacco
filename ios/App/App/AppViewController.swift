@@ -29,6 +29,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(NativeSettingsPlugin())
         bridge?.registerPluginInstance(NativeSplashPlugin())
         bridge?.registerPluginInstance(NativePhotosPlugin())
+        bridge?.registerPluginInstance(NativeSharePlugin())
 
         // Swipe dal bordo sinistro per tornare alla pagina precedente, come nelle
         // app iOS: funziona anche con la cronologia di React Router (pushState).

@@ -4,5 +4,10 @@
 <dict>
 	<key>aps-environment</key>
 	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:www.lacco.it</string>
+		<string>applinks:lacco.it</string>
+	</array>
 </dict>
 </plist>

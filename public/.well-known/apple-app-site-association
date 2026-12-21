@@ -1,0 +1,97 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "AE75VXYSC3.it.lacco.app"
+        ],
+        "components": [
+          {
+            "/": "/admin",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/admin/*",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/presskit",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/presskit/*",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/unsubscribe",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/unsubscribe/*",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/app/*",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/spotify",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/instagram",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/tiktok",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/applemusic",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/youtube",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/preview-nokoru-mono",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/la-mia-musica",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/su-di-me",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/*.*",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
+            "/": "/*",
+            "comment": "Tutte le altre pagine nell'app"
+          }
+        ]
+      }
+    ]
+  }
+}

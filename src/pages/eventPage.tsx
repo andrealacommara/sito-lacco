@@ -26,6 +26,7 @@ import NotFoundPage from "@/pages/notFoundPage";
 import { isNativeApp, openExternal } from "@/lib/native";
 import { addLiveToCalendar } from "@/lib/calendar";
 import AppTabBar from "@/components/appTabBar";
+import ShareButton from "@/components/shareButton";
 import { useFirstVisit } from "@/utils/useFirstVisit";
 
 // ============================ ANIMAZIONI ============================ //
@@ -575,7 +576,7 @@ export default function EventPage() {
         )}
       >
         {/* Header: logo centrato cliccabile → home */}
-        <header className="flex items-center justify-center px-5 pt-6 pb-2">
+        <header className="relative flex items-center justify-center px-5 pt-6 pb-2">
           <Link
             aria-label="Torna a lacco.it"
             className="flex items-center text-white transition-colors duration-300 hover:text-danger"
@@ -583,6 +584,9 @@ export default function EventPage() {
           >
             <Logo />
           </Link>
+          {isNativeApp && (
+            <ShareButton title={`${event.title} — Lacco`} url={pageUrl} />
+          )}
         </header>
 
         {/* initial={false}: tornando sulla pagina le animazioni non ripartono */}
