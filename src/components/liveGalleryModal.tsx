@@ -632,7 +632,10 @@ export default function LiveGalleryModal({
                     >
                       <ChevronIcon dir="right" />
                     </button>
-                    <span className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/15 backdrop-blur-md">
+                    {/* Nell'app più in alto: la tab bar nativa sta sopra il modale */}
+                    <span
+                      className={`${isNativeApp ? "bottom-14" : "bottom-3"} absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/15 backdrop-blur-md`}
+                    >
                       {index + 1} / {count}
                     </span>
                   </>
