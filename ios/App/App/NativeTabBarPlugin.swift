@@ -93,6 +93,7 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
             self.selectItem(selected)
             bar.isHidden = false
             view.bringSubviewToFront(bar)
+            (self.bridge?.viewController as? AppViewController)?.keepSplashOnTop()
             view.layoutIfNeeded()
             call.resolve(["height": bar.frame.height])
         }

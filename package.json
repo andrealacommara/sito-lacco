@@ -27,7 +27,6 @@
     "@capacitor/ios": "^9.2.0",
     "@capacitor/preferences": "^9.0.2",
     "@capacitor/push-notifications": "^9.0.2",
-    "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
     "@capgo/capacitor-updater": "^9.1.4",
     "@ebarooni/capacitor-calendar": "^9.0.0",

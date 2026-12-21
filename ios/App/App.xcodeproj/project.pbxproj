@@ -20,6 +20,8 @@
 		A1C0FFEE0000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000002 /* PrivacyInfo.xcprivacy */; };
 		A1C0FFEE0000000000000003 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000004 /* AppViewController.swift */; };
 		A1C0FFEE0000000000000005 /* NativeTabBarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000006 /* NativeTabBarPlugin.swift */; };
+		A1C0FFEE000000000000000A /* LaunchSplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE000000000000000B /* LaunchSplashView.swift */; };
+		A1C0FFEE000000000000000C /* NativeSplashPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE000000000000000D /* NativeSplashPlugin.swift */; };
 		A1C0FFEE0000000000000007 /* NativeSettingsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000008 /* NativeSettingsPlugin.swift */; };
 /* End PBXBuildFile section */
 
@@ -39,6 +41,8 @@
 		A1C0FFEE0000000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000004 /* AppViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewController.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000006 /* NativeTabBarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBarPlugin.swift; sourceTree = "<group>"; };
+		A1C0FFEE000000000000000B /* LaunchSplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSplashView.swift; sourceTree = "<group>"; };
+		A1C0FFEE000000000000000D /* NativeSplashPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSplashPlugin.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000008 /* NativeSettingsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSettingsPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -78,6 +82,8 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1C0FFEE0000000000000008 /* NativeSettingsPlugin.swift */,
+				A1C0FFEE000000000000000D /* NativeSplashPlugin.swift */,
+				A1C0FFEE000000000000000B /* LaunchSplashView.swift */,
 				A1C0FFEE0000000000000006 /* NativeTabBarPlugin.swift */,
 				A1C0FFEE0000000000000004 /* AppViewController.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
@@ -180,6 +186,8 @@
 				A1C0FFEE0000000000000003 /* AppViewController.swift in Sources */,
 				A1C0FFEE0000000000000005 /* NativeTabBarPlugin.swift in Sources */,
 				A1C0FFEE0000000000000007 /* NativeSettingsPlugin.swift in Sources */,
+				A1C0FFEE000000000000000C /* NativeSplashPlugin.swift in Sources */,
+				A1C0FFEE000000000000000A /* LaunchSplashView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

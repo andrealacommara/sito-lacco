@@ -68,13 +68,13 @@ export function useNativeApp() {
 
     void (async () => {
       const [
-        { SplashScreen },
+        { registerPlugin },
         { StatusBar, Style },
         { initPush },
         { initAppUpdater },
         { App },
       ] = await Promise.all([
-        import("@capacitor/splash-screen"),
+        import("@capacitor/core"),
         import("@capacitor/status-bar"),
         import("@/lib/push"),
         import("@/lib/appUpdater"),
@@ -99,8 +99,19 @@ export function useNativeApp() {
         attributeFilter: ["data-theme", "data-force-theme-color"],
       });
 
-      // Il sito è pronto: via lo splash nativo.
-      await SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined);
+      // Il sito è pronto: via la splash animata (ios/App/App/LaunchSplashView.swift).
+      // Le passa il tema scelto a mano nel sito (24h) per il prossimo avvio.
+      const NativeSplash = registerPlugin<{
+        hide(options: { theme?: string; expiresAt?: number }): Promise<void>;
+      }>("NativeSplash");
+      const savedTheme = localStorage.getItem("user-theme");
+      const savedAt = Number(localStorage.getItem("user-theme-timestamp"));
+
+      await NativeSplash.hide(
+        savedTheme && savedAt
+          ? { theme: savedTheme, expiresAt: savedAt + 24 * 60 * 60 * 1000 }
+          : {},
+      ).catch(() => undefined);
 
       void initPush((path) => navigateRef.current(path));
       void initAppUpdater();
