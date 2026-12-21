@@ -73,10 +73,11 @@ final class LaunchSplashView: UIView {
     private func build(dark: Bool) {
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         let ink: UIColor = dark ? .white : .black
+        let red = self.red
         let w = bounds.width, h = bounds.height
 
-        // Le immagini sfocate si preparano prima di far partire il tempo: con il
-        // calcolo dentro l'animazione l'inizio del disegno delle onde andava perso.
+        // Le onde partono subito; le immagini sfocate del logo si preparano in
+        // background, perché sul main thread ritardavano il primo frame.
         guard let base = UIImage(named: "SplashLogo") else { return }
         let logoW = min(w * 0.56, 320)
         let logoH = logoW * base.size.height / base.size.width
@@ -84,15 +85,23 @@ final class LaunchSplashView: UIView {
         let pad = logoW * 0.25
         let box = CGSize(width: logoW + pad * 2, height: logoH + pad * 2)
         let scale = window?.screen.scale ?? 3
-        let sharp = Self.render(base, color: ink, size: CGSize(width: logoW, height: logoH), pad: pad, scale: scale)
-        let blurred = Self.blur(sharp, radius: 22 * scale * logoW / 300)
-        let glow = Self.blur(
-            Self.render(base, color: red, size: CGSize(width: logoW, height: logoH), pad: pad, scale: scale),
-            radius: 14 * scale * logoW / 300
-        )
+        let now = CACurrentMediaTime() + 0.05
 
-        // Piccolo margine: il primo frame parte con l'onda ancora vuota.
-        let now = CACurrentMediaTime() + 0.15
+        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+            let logoSize = CGSize(width: logoW, height: logoH)
+            let sharp = Self.render(base, color: ink, size: logoSize, pad: pad, scale: scale)
+            let blurred = Self.blur(sharp, radius: 22 * scale * logoW / 300)
+            let glow = Self.blur(
+                Self.render(base, color: red, size: logoSize, pad: pad, scale: scale),
+                radius: 14 * scale * logoW / 300
+            )
+            DispatchQueue.main.async {
+                self?.addLogo(
+                    sharp: sharp, blurred: blurred, glow: glow, box: box, logoW: logoW, pad: pad,
+                    dark: dark, start: max(now + 0.45, CACurrentMediaTime())
+                )
+            }
+        }
 
         // ---------- Onde ----------
         let k = min(w, 700) / 540 * 1.6
@@ -162,8 +171,15 @@ final class LaunchSplashView: UIView {
             head.add(move, forKey: "move")
             head.add(show, forKey: "show")
         }
+    }
 
-        // ---------- Logo ----------
+    // ---------- Logo ----------
+    private func addLogo(
+        sharp: UIImage, blurred: UIImage, glow: UIImage, box: CGSize, logoW: CGFloat, pad: CGFloat,
+        dark: Bool, start logoStart: CFTimeInterval
+    ) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        let w = bounds.width, h = bounds.height
         logoContainer.frame = CGRect(x: (w - box.width) / 2, y: (h - box.height) / 2, width: box.width, height: box.height)
         logoContainer.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
         addSubview(logoContainer)
@@ -183,7 +199,6 @@ final class LaunchSplashView: UIView {
             return
         }
 
-        let logoStart = now + 0.45
         let enter = CAMediaTimingFunction(controlPoints: 0.33, 1, 0.68, 1)
 
         let fadeIn = CABasicAnimation(keyPath: "opacity")
@@ -257,7 +272,7 @@ final class LaunchSplashView: UIView {
         let sweep = CABasicAnimation(keyPath: "position.x")
         sweep.fromValue = pad - logoW * 0.3
         sweep.toValue = pad + logoW * 1.3
-        sweep.beginTime = now + 1.15
+        sweep.beginTime = logoStart + 0.7
         sweep.duration = 0.6
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         sweep.fillMode = .both
