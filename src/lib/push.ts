@@ -2,8 +2,9 @@
 // Registrazione del dispositivo per le notifiche push dell'app iOS.
 //
 // Flusso (guideline Apple 4.5.4 + GDPR):
-// - niente richiesta di permesso all'avvio: la chiede l'utente dalla scheda
-//   "Notifiche" nelle impostazioni dell'app, con le categorie da scegliere;
+// - alla prima apertura (dopo la splash) chiede una sola volta il permesso iOS:
+//   se l'utente accetta si attivano tutte le categorie, se rifiuta l'app va
+//   avanti normalmente; le categorie restano modificabili in Impostazioni;
 // - al server va solo il token APNs + categorie (Edge Function push-register);
 // - "disattiva tutto" cancella il token dal server.
 
@@ -28,6 +29,13 @@ export const ALL_TOPICS: PushTopic[] = PUSH_TOPICS.map((t) => t.key);
 
 const STORE_TOPICS = "push-topics";
 const STORE_TOKEN = "push-token";
+const STORE_ASKED = "push-first-launch-asked";
+
+/** Evento sulla window quando cambiano le categorie (la pagina Impostazioni si aggiorna). */
+export const PUSH_TOPICS_EVENT = "push-topics-changed";
+
+// Pausa dopo la splash, così l'avviso di sistema non si sovrappone all'animazione.
+const FIRST_LAUNCH_DELAY_MS = 1200;
 
 // Bundle costruito con `npm run app:sync:dev` (prove da Xcode) → APNs sandbox;
 // TestFlight/App Store → production. Se l'indicazione è sbagliata il server se
@@ -130,6 +138,7 @@ export async function setPushTopics(topics: PushTopic[]): Promise<PushTopic[]> {
   });
   await Preferences.set({ key: STORE_TOKEN, value: token });
   await Preferences.set({ key: STORE_TOPICS, value: JSON.stringify(topics) });
+  window.dispatchEvent(new Event(PUSH_TOPICS_EVENT));
 
   return topics;
 }
@@ -151,6 +160,8 @@ export async function initPush(navigate: (path: string) => void) {
     },
   );
 
+  if (await askOnFirstLaunch()) return;
+
   const topics = await getSavedTopics();
 
   if (topics.length === 0) return;
@@ -160,5 +171,35 @@ export async function initPush(navigate: (path: string) => void) {
     await setPushTopics(topics);
   } catch (err) {
     console.warn("push refresh failed", err);
+  }
+}
+
+/**
+ * Prima apertura: chiede il permesso una sola volta. Restituisce true se ha
+ * già registrato il dispositivo (niente refresh da fare in initPush).
+ */
+async function askOnFirstLaunch(): Promise<boolean> {
+  const { value: asked } = await Preferences.get({ key: STORE_ASKED });
+
+  if (asked) return false;
+  await Preferences.set({ key: STORE_ASKED, value: "1" });
+
+  // Utente che aveva già deciso (es. aggiornamento dell'app): non chiedere.
+  if ((await getSavedTopics()).length > 0) return false;
+  if ((await getPermissionState()) === "denied") return false;
+
+  await new Promise((r) => window.setTimeout(r, FIRST_LAUNCH_DELAY_MS));
+
+  try {
+    await setPushTopics(ALL_TOPICS);
+
+    return true;
+  } catch (err) {
+    // Permesso negato o rete assente: l'app resta usabile, si riattiva da Impostazioni.
+    if (!(err instanceof Error && err.message === "permission-denied")) {
+      console.warn("push first-launch registration failed", err);
+    }
+
+    return true;
   }
 }
