@@ -13,6 +13,7 @@ import "@/styles/globals.css"; // Global stylesheet
 import { ensureMediaKeySystemRobustness } from "@/utils/ensureMediaKeySystemRobustness";
 import { initThemeColorSync } from "@/lib/themeColor"; // Sincronizza il theme-color della barra browser col tema reale
 import { initNativeApp } from "@/lib/nativeApp"; // Modalità app (solo dentro l'app iOS)
+import { isNativeApp } from "@/lib/native";
 import "@/config/slugs"; // Side-effect: in dev avvisa su collisioni di slug (reserved/singoli/album)
 
 // ========================== ENTRY POINT ========================== //
@@ -35,7 +36,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     {/* HelmetProvider wraps the app to enable dynamic SEO meta tags */}
     <HelmetProvider>
       {/* BrowserRouter handles the routing logic for the app */}
-      <BrowserRouter>
+      {/* Nell'app la pagina si aggiorna subito (niente startTransition): con lo
+          swipe indietro iOS toglie l'istantanea prima che una navigazione in
+          transizione abbia disegnato, e si vede un fotogramma vuoto. */}
+      <BrowserRouter useTransitions={isNativeApp ? false : undefined}>
         {/* Global Provider for shared state, theme, or configurations */}
         <Provider>
           <App />
