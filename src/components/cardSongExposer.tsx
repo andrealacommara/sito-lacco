@@ -24,7 +24,7 @@ import {
   YouTubeMusicIcon,
 } from "./icons"; // Custom platform icon components
 import PresaveButton from "./presaveButton";
-import SmartImage, { type ImageLikeImport } from "./smartImage"; // Optimized image component with automatic loading
+import SmartImage, { hasImageLoaded, type ImageLikeImport } from "./smartImage"; // Optimized image component with automatic loading
 
 // ========================== INTERFACES ========================== //
 // Props definition for CardSongExposer component
@@ -85,7 +85,8 @@ export default function CardSongExposer({
   kind,
   year,
 }: CardSongExposerProps) {
-  const [isLoaded, setIsLoaded] = useState(false); // Tracks artwork image loading state
+  // Tracks artwork image loading state (already true when coming back to the page)
+  const [isLoaded, setIsLoaded] = useState(() => hasImageLoaded(artworkSrc));
   const modal = useOverlayState(); // Manages modal open/close state
 
   // Safety fallback: prevents an infinite skeleton on browsers that don't fire image events reliably.

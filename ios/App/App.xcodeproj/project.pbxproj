@@ -20,6 +20,8 @@
 		A1C0FFEE0000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000002 /* PrivacyInfo.xcprivacy */; };
 		A1C0FFEE0000000000000003 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000004 /* AppViewController.swift */; };
 		A1C0FFEE0000000000000005 /* NativeTabBarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000006 /* NativeTabBarPlugin.swift */; };
+		A1C0FFEE000000000000000A /* LaunchSplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE000000000000000B /* LaunchSplashView.swift */; };
+		A1C0FFEE000000000000000C /* NativeSplashPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE000000000000000D /* NativeSplashPlugin.swift */; };
 		A1C0FFEE0000000000000007 /* NativeSettingsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000008 /* NativeSettingsPlugin.swift */; };
 /* End PBXBuildFile section */
 
@@ -35,9 +37,12 @@
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000000009 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000004 /* AppViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewController.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000006 /* NativeTabBarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBarPlugin.swift; sourceTree = "<group>"; };
+		A1C0FFEE000000000000000B /* LaunchSplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSplashView.swift; sourceTree = "<group>"; };
+		A1C0FFEE000000000000000D /* NativeSplashPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSplashPlugin.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000008 /* NativeSettingsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSettingsPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -77,12 +82,15 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1C0FFEE0000000000000008 /* NativeSettingsPlugin.swift */,
+				A1C0FFEE000000000000000D /* NativeSplashPlugin.swift */,
+				A1C0FFEE000000000000000B /* LaunchSplashView.swift */,
 				A1C0FFEE0000000000000006 /* NativeTabBarPlugin.swift */,
 				A1C0FFEE0000000000000004 /* AppViewController.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				A1C0FFEE0000000000000009 /* App.entitlements */,
 				A1C0FFEE0000000000000002 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -178,6 +186,8 @@
 				A1C0FFEE0000000000000003 /* AppViewController.swift in Sources */,
 				A1C0FFEE0000000000000005 /* NativeTabBarPlugin.swift in Sources */,
 				A1C0FFEE0000000000000007 /* NativeSettingsPlugin.swift in Sources */,
+				A1C0FFEE000000000000000C /* NativeSplashPlugin.swift in Sources */,
+				A1C0FFEE000000000000000A /* LaunchSplashView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -307,7 +317,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = AE75VXYSC3;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -329,7 +341,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = AE75VXYSC3;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;

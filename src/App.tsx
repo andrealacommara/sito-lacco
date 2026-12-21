@@ -34,7 +34,25 @@ function App() {
     if (typeof window === "undefined") return;
 
     const pathsToWarm = ["/musica", "/chi-sono", "/contatti", "/live"];
-    const warm = () => warmupRoutes(pathsToWarm);
+    const warm = () => {
+      warmupRoutes(pathsToWarm);
+      // Nell'app i file sono locali: si caricano tutte le pagine raggiungibili,
+      // comprese quelle con slug (concerti, release), così non compare mai il
+      // fallback quando ci si arriva la prima volta.
+      if (isNativeApp) {
+        for (const page of [
+          HomePage,
+          EventPage,
+          ReleasePage,
+          NewsletterPage,
+          PrivacyPage,
+          SettingsPage,
+          NotFoundPage,
+        ]) {
+          void page.preload();
+        }
+      }
+    };
 
     const idleCallback = (
       window as typeof window & {
@@ -66,9 +84,11 @@ function App() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center h-screen text-sm text-gray-400">
-          Loading...
-        </div>
+        isNativeApp ? null : (
+          <div className="flex items-center justify-center h-screen text-sm text-gray-400">
+            Loading...
+          </div>
+        )
       }
     >
       <Routes>

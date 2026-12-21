@@ -205,6 +205,18 @@ export function resolveImageSources(src: ImageLikeImport): ResolvedSources {
  *
  * (HeroUI v3 dropped the Image component, so this no longer wraps it.)
  */
+// Immagini già caricate in questa sessione: tornando su una pagina (swipe
+// indietro nell'app, back del browser) si mostrano subito, senza segnaposto e
+// senza decodifica asincrona che lascerebbe un fotogramma vuoto.
+const loadedSources = new Set<string>();
+
+/** true se l'immagine (stesso `src` di SmartImage) è già stata caricata. */
+export function hasImageLoaded(src: SmartImageProps["src"]): boolean {
+  const jpeg = resolveImageSources(src).jpeg;
+
+  return !!jpeg && loadedSources.has(jpeg);
+}
+
 export default function SmartImage({
   src,
   alt,
@@ -224,6 +236,7 @@ export default function SmartImage({
   const pictureSources = resolveImageSources(src);
   const resolvedSrc = pictureSources.jpeg;
   const imgRef = useRef<HTMLImageElement>(null);
+  const alreadyLoaded = !!resolvedSrc && loadedSources.has(resolvedSrc);
 
   // ── Native load / error listeners ──────────────────────────────────
   // Attach load/error listeners directly on the real DOM <img> via ref,
@@ -235,6 +248,7 @@ export default function SmartImage({
 
     let cancelled = false;
     const handleLoad = () => {
+      loadedSources.add(resolvedSrc);
       if (!cancelled) onLoad?.();
     };
     const handleError = () => {
@@ -328,10 +342,10 @@ export default function SmartImage({
       ref={imgRef}
       alt={alt}
       className={`h-auto ${(className || "").includes("rounded") ? "" : "rounded-[14px] "}${isBlurred ? "relative z-10 " : ""}${className || ""}`}
-      decoding="async"
+      decoding={alreadyLoaded ? "sync" : "async"}
       fetchPriority={priority ? "high" : "auto"}
       height={height}
-      loading={priority ? "eager" : "lazy"}
+      loading={priority || alreadyLoaded ? "eager" : "lazy"}
       sizes={responsiveSizes}
       src={resolvedSrc}
       style={{
@@ -358,8 +372,8 @@ export default function SmartImage({
           alt=""
           aria-hidden="true"
           className="absolute inset-0 z-0 h-full w-full scale-105 transform-gpu rounded-[14px] object-cover opacity-30 blur-lg saturate-150 will-change-transform"
-          decoding="async"
-          loading={priority ? "eager" : "lazy"}
+          decoding={alreadyLoaded ? "sync" : "async"}
+          loading={priority || alreadyLoaded ? "eager" : "lazy"}
           src={resolvedSrc}
         />,
       )}

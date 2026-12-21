@@ -2,7 +2,7 @@
 // Avvio della "modalità app" (solo dentro il guscio Capacitor). Tutto è
 // importato in modo dinamico: sul web nessuno di questi moduli viene scaricato.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useNativeTabBar } from "@/components/appTabBar";
@@ -52,6 +52,14 @@ export function initNativeApp() {
 /** Hook montato una volta in App: splash, status bar, push, bundle del sito. */
 export function useNativeApp() {
   const navigate = useNavigate();
+  // useNavigate cambia identità a ogni cambio pagina: l'avvio nativo (listener
+  // push, registrazione del token, deep link) deve girare una volta sola, quindi
+  // si passa dalla ref invece di rieseguire l'effetto.
+  const navigateRef = useRef(navigate);
+
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
 
   useNativeTabBar();
 
@@ -60,13 +68,13 @@ export function useNativeApp() {
 
     void (async () => {
       const [
-        { SplashScreen },
+        { registerPlugin },
         { StatusBar, Style },
         { initPush },
         { initAppUpdater },
         { App },
       ] = await Promise.all([
-        import("@capacitor/splash-screen"),
+        import("@capacitor/core"),
         import("@capacitor/status-bar"),
         import("@/lib/push"),
         import("@/lib/appUpdater"),
@@ -91,10 +99,21 @@ export function useNativeApp() {
         attributeFilter: ["data-theme", "data-force-theme-color"],
       });
 
-      // Il sito è pronto: via lo splash nativo.
-      await SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined);
+      // Il sito è pronto: via la splash animata (ios/App/App/LaunchSplashView.swift).
+      // Le passa il tema scelto a mano nel sito (24h) per il prossimo avvio.
+      const NativeSplash = registerPlugin<{
+        hide(options: { theme?: string; expiresAt?: number }): Promise<void>;
+      }>("NativeSplash");
+      const savedTheme = localStorage.getItem("user-theme");
+      const savedAt = Number(localStorage.getItem("user-theme-timestamp"));
 
-      void initPush((path) => navigate(path));
+      await NativeSplash.hide(
+        savedTheme && savedAt
+          ? { theme: savedTheme, expiresAt: savedAt + 24 * 60 * 60 * 1000 }
+          : {},
+      ).catch(() => undefined);
+
+      void initPush((path) => navigateRef.current(path));
       void initAppUpdater();
 
       // Link universali https://www.lacco.it/... aperti dall'esterno (Messaggi,
@@ -103,11 +122,11 @@ export function useNativeApp() {
         try {
           const { pathname, search } = new URL(url);
 
-          navigate(`${pathname || "/"}${search}`);
+          navigateRef.current(`${pathname || "/"}${search}`);
         } catch {
           /* URL non valido: si ignora */
         }
       });
     })();
-  }, [navigate]);
+  }, []);
 }

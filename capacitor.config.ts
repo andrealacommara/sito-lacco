@@ -20,16 +20,11 @@ const config: CapacitorConfig = {
     allowsLinkPreview: false,
   },
   plugins: {
-    SplashScreen: {
-      // Lo nasconde il codice web quando React è pronto (useNativeApp).
-      launchAutoHide: false,
-      launchShowDuration: 3000,
-      backgroundColor: "#000000",
-      showSpinner: false,
-    },
     PushNotifications: {
       // Con l'app aperta la notifica compare comunque come banner.
-      presentationOptions: ["alert", "sound"],
+      // Con l'app aperta la notifica compare comunque come banner e resta nel
+      // Centro notifiche ("alert" non è più riconosciuto dal plugin).
+      presentationOptions: ["banner", "list", "sound"],
     },
     CapacitorUpdater: {
       // Flusso manuale: decide src/lib/appUpdater.ts quando scaricare/attivare.

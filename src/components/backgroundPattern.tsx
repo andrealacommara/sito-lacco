@@ -18,10 +18,13 @@ const WAVES: Wave[] = [
   { baseY: 0.88, amp: 16, freq: 0.012, phase: 4.2, speed: 0.015 },
 ];
 
+// Fase delle onde condivisa tra le pagine: cambiando pagina il movimento continua
+// invece di ripartire da capo.
+let waveTime = 0;
+
 export function BackgroundPattern() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number>(0);
-  const tRef = useRef(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -48,8 +51,8 @@ export function BackgroundPattern() {
       const w = window.innerWidth;
       const h = window.innerHeight;
 
-      tRef.current += 1;
-      const t = tRef.current;
+      waveTime += 1;
+      const t = waveTime;
 
       ctx.clearRect(0, 0, w, h);
 
@@ -96,7 +99,8 @@ export function BackgroundPattern() {
     resize();
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
-    rafRef.current = requestAnimationFrame(draw);
+    // Primo disegno subito: niente fotogramma senza onde al cambio pagina.
+    draw();
 
     return () => {
       cancelAnimationFrame(rafRef.current);

@@ -1,7 +1,13 @@
 import UIKit
+import UserNotifications
 import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
+    /// Tocco su una notifica che ha avviato l'app da chiusa. iOS lo consegna con
+    /// la scena, prima che il bridge Capacitor esista: lo si conserva e
+    /// AppViewController lo passa al plugin push appena è caricato.
+    static var pendingNotificationResponse: UNNotificationResponse?
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         return true
     }
@@ -11,6 +17,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
+        if let response = options.notificationResponse {
+            AppDelegate.pendingNotificationResponse = response
+        }
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
         return configuration
