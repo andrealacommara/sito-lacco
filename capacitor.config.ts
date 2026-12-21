@@ -29,7 +29,9 @@ const config: CapacitorConfig = {
     },
     PushNotifications: {
       // Con l'app aperta la notifica compare comunque come banner.
-      presentationOptions: ["alert", "sound"],
+      // Con l'app aperta la notifica compare comunque come banner e resta nel
+      // Centro notifiche ("alert" non è più riconosciuto dal plugin).
+      presentationOptions: ["banner", "list", "sound"],
     },
     CapacitorUpdater: {
       // Flusso manuale: decide src/lib/appUpdater.ts quando scaricare/attivare.

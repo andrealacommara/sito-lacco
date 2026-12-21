@@ -4,7 +4,7 @@
 // solo la tab attiva con la route. Se il plugin nativo manca, si disegna una
 // tab bar web equivalente.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 
@@ -62,8 +62,13 @@ export function activeTab(pathname: string): string {
  */
 export function useNativeTabBar() {
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
   const { pathname } = useLocation();
   const current = activeTab(pathname);
+
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
 
   useEffect(() => {
     if (!hasNativeTabBar) return;
@@ -71,7 +76,7 @@ export function useNativeTabBar() {
     void NativeTabBar.show({ items: APP_TABS });
     const handle = NativeTabBar.addListener("select", ({ id }) => {
       // Tocco sulla tab già attiva: torna alla radice della sezione e in cima.
-      navigate(id);
+      navigateRef.current(id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
@@ -99,7 +104,7 @@ export function useNativeTabBar() {
       observer.disconnect();
       void handle.then((h) => h.remove());
     };
-  }, [navigate]);
+  }, []);
 
   useEffect(() => {
     if (hasNativeTabBar) void NativeTabBar.select({ id: current });
