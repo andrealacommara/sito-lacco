@@ -241,7 +241,7 @@ final class LaunchSplashView: UIView {
         sweepHost.mask = mask
         let band = CAGradientLayer()
         let highlight = dark
-            ? UIColor(red: 1, green: 0.92, blue: 0.94, alpha: 1)
+            ? UIColor(red: 1, green: 0.3, blue: 0.5, alpha: 1)
             : UIColor(red: 1, green: 0.47, blue: 0.63, alpha: 1)
         band.colors = [highlight.withAlphaComponent(0).cgColor, highlight.cgColor, highlight.withAlphaComponent(0).cgColor]
         band.startPoint = CGPoint(x: 0, y: 0.5)
