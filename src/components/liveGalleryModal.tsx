@@ -15,6 +15,7 @@ import {
 } from "@heroui/react";
 
 import SmartImage, { resolveImageSource } from "@/components/smartImage";
+import { isNativeApp } from "@/lib/native";
 
 function ChevronIcon({ dir }: { dir: "left" | "right" }) {
   return (
@@ -53,6 +54,24 @@ function CloseIcon() {
     >
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height={18}
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      viewBox="0 0 24 24"
+      width={18}
+    >
+      <path d="M20 6 9 17l-5-5" />
     </svg>
   );
 }
@@ -281,6 +300,10 @@ function Slide({
   );
 }
 
+// Tasti tondi in alto (chiudi, download/salva).
+const topBtn =
+  "absolute left-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur-md transition hover:bg-white/20 hover:scale-105 active:scale-95";
+
 const arrowBtn =
   "hidden sm:flex absolute top-1/2 -translate-y-1/2 z-10 h-12 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur-md transition hover:bg-white/20 hover:scale-105 active:scale-95";
 
@@ -327,6 +350,34 @@ export default function LiveGalleryModal({
   }
 
   const index = ((page % count) + count) % count;
+
+  // Salvataggio nel rullino (solo app): lo stato torna a "idle" cambiando foto.
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
+  const [savedIndex, setSavedIndex] = useState(index);
+
+  if (savedIndex !== index) {
+    setSavedIndex(index);
+    setSaveState("idle");
+  }
+
+  const indexRef = useRef(index);
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  const handleSave = async (url: string) => {
+    const startedAt = index;
+
+    setSaveState("saving");
+    const { savePhotoToLibrary } = await import("@/lib/savePhoto");
+    const ok = await savePhotoToLibrary(url);
+
+    // Se nel frattempo si è passati a un'altra foto, lo stato non le appartiene.
+    if (indexRef.current === startedAt) setSaveState(ok ? "saved" : "idle");
+  };
 
   // Stato di zoom della foto corrente: quando attivo disabilita swipe, rotella
   // di paginazione e frecce, così i gesti vanno al pan dell'immagine. Il ref
@@ -530,15 +581,38 @@ export default function LiveGalleryModal({
                   <CloseIcon />
                 </button>
 
-                {/* Download: stesso stile della X, in alto a sinistra */}
-                <a
-                  download
-                  aria-label="Scarica la foto"
-                  className="absolute left-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur-md transition hover:bg-white/20 hover:scale-105 active:scale-95"
-                  href={photo.downloadUrl}
-                >
-                  <DownloadIcon />
-                </a>
+                {/* Download: stesso stile della X, in alto a sinistra. Nell'app
+                    la foto va nel rullino invece che tra i file scaricati. */}
+                {isNativeApp ? (
+                  <button
+                    aria-label={
+                      saveState === "saved"
+                        ? "Foto salvata nel rullino"
+                        : "Salva la foto nel rullino"
+                    }
+                    className={topBtn}
+                    disabled={saveState === "saving"}
+                    type="button"
+                    onClick={() => void handleSave(photo.downloadUrl)}
+                  >
+                    {saveState === "saved" ? (
+                      <CheckIcon />
+                    ) : saveState === "saving" ? (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    ) : (
+                      <DownloadIcon />
+                    )}
+                  </button>
+                ) : (
+                  <a
+                    download
+                    aria-label="Scarica la foto"
+                    className={topBtn}
+                    href={photo.downloadUrl}
+                  >
+                    <DownloadIcon />
+                  </a>
+                )}
 
                 {count > 1 && (
                   <>
