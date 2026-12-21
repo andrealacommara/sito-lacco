@@ -316,3 +316,12 @@ html[data-native-app="true"] .modal__backdrop--blur[data-exiting="true"] {
   backdrop-filter: blur(12px);
   animation: lacco-backdrop-in 180ms var(--ease-out) reverse both;
 }
+
+/* In uscita il riquadro dura quanto lo sfondo: con i 100ms di HeroUI finiva prima
+   e ricompariva per un istante mentre lo sfondo stava ancora svanendo. */
+html[data-native-app="true"]
+  .modal__backdrop--blur
+  .modal__container[data-exiting="true"][data-placement] {
+  animation-duration: 180ms;
+  animation-fill-mode: forwards;
+}
