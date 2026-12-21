@@ -5,7 +5,7 @@ import WebKit
 // ====================== LAUNCH SPLASH ====================== //
 // Splash animata sopra la WebView all'avvio: le onde del sito si disegnano da
 // sinistra con una testina rossa, il logo entra sfocato e si mette a fuoco con
-// un bagliore rosso e un riflesso di luce. Quando il sito è pronto
+// un riflesso di luce. Quando il sito è pronto
 // (NativeSplash.hide dal codice web) il logo si allarga e svanisce sul sito.
 // Segue il tema scelto nel sito (override di 24h) o quello di sistema.
 final class LaunchSplashView: UIView {
@@ -73,8 +73,6 @@ final class LaunchSplashView: UIView {
     private func build(dark: Bool) {
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         let ink: UIColor = dark ? .white : .black
-        // Su sfondo bianco l'alone rosso pieno è troppo: in chiaro è più tenue.
-        let red = self.red
         let w = bounds.width, h = bounds.height
 
         // Le onde partono subito; le immagini sfocate del logo si preparano in
@@ -82,7 +80,7 @@ final class LaunchSplashView: UIView {
         guard let base = UIImage(named: "SplashLogo") else { return }
         let logoW = min(w * 0.56, 320)
         let logoH = logoW * base.size.height / base.size.width
-        // Margine attorno al logo: sfocatura e bagliore non vengono tagliati ai bordi.
+        // Margine attorno al logo: la sfocatura non viene tagliata ai bordi.
         let pad = logoW * 0.25
         let box = CGSize(width: logoW + pad * 2, height: logoH + pad * 2)
         let scale = window?.screen.scale ?? 3
@@ -92,13 +90,9 @@ final class LaunchSplashView: UIView {
             let logoSize = CGSize(width: logoW, height: logoH)
             let sharp = Self.render(base, color: ink, size: logoSize, pad: pad, scale: scale)
             let blurred = Self.blur(sharp, radius: 22 * scale * logoW / 300)
-            let glow = Self.blur(
-                Self.render(base, color: red.withAlphaComponent(dark ? 1 : 0.35), size: logoSize, pad: pad, scale: scale),
-                radius: 14 * scale * logoW / 300
-            )
             DispatchQueue.main.async {
                 self?.addLogo(
-                    sharp: sharp, blurred: blurred, glow: glow, box: box, logoW: logoW, pad: pad,
+                    sharp: sharp, blurred: blurred, box: box, logoW: logoW, pad: pad,
                     dark: dark, start: max(now + 0.45, CACurrentMediaTime())
                 )
             }
@@ -176,7 +170,7 @@ final class LaunchSplashView: UIView {
 
     // ---------- Logo ----------
     private func addLogo(
-        sharp: UIImage, blurred: UIImage, glow: UIImage, box: CGSize, logoW: CGFloat, pad: CGFloat,
+        sharp: UIImage, blurred: UIImage, box: CGSize, logoW: CGFloat, pad: CGFloat,
         dark: Bool, start logoStart: CFTimeInterval
     ) {
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
@@ -185,10 +179,9 @@ final class LaunchSplashView: UIView {
         logoContainer.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
         addSubview(logoContainer)
 
-        let glowView = UIImageView(image: glow)
         let blurView = UIImageView(image: blurred)
         let sharpView = UIImageView(image: sharp)
-        for v in [glowView, blurView, sharpView] {
+        for v in [blurView, sharpView] {
             v.frame = logoContainer.bounds
             v.contentMode = .scaleToFill
             logoContainer.addSubview(v)
@@ -196,7 +189,6 @@ final class LaunchSplashView: UIView {
 
         if reduceMotion {
             blurView.alpha = 0
-            glowView.alpha = 0.25
             return
         }
 
@@ -239,16 +231,6 @@ final class LaunchSplashView: UIView {
         focus.timingFunction = enter
         focus.fillMode = .backwards
         sharpView.layer.add(focus, forKey: "focus")
-
-        // Bagliore rosso: sale fino a ~1,35 s, poi resta un alone leggero.
-        glowView.alpha = 0.25
-        let pulse = CAKeyframeAnimation(keyPath: "opacity")
-        pulse.values = [0, 0.55, 1, 0.45, 0.25]
-        pulse.keyTimes = [0, 0.4, 0.62, 0.85, 1]
-        pulse.beginTime = logoStart
-        pulse.duration = 1.4
-        pulse.fillMode = .backwards
-        glowView.layer.add(pulse, forKey: "pulse")
 
         // Riflesso di luce che attraversa le lettere (mascherato dal logo).
         let sweepHost = CALayer()
