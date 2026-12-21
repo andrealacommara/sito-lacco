@@ -2,7 +2,8 @@ import type { Single, Album } from "@/config/catalog";
 
 import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { Fragment } from "react";
 import { Button, Card, CardContent } from "@heroui/react";
 import clsx from "clsx";
 
@@ -31,6 +32,7 @@ import { useThemeColor } from "@/lib/themeColor";
 import NotFoundPage from "@/pages/notFoundPage";
 import AppTabBar from "@/components/appTabBar";
 import { isNativeApp } from "@/lib/native";
+import { useFirstVisit } from "@/utils/useFirstVisit";
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 24 },
@@ -124,6 +126,7 @@ export default function ReleasePage() {
 
   // Pagina immersiva sempre scura: barra del browser nera a prescindere dal tema.
   useThemeColor(release ? "#000000" : null);
+  const isFirstVisit = useFirstVisit();
 
   if (!release) return <NotFoundPage />;
 
@@ -206,17 +209,22 @@ export default function ReleasePage() {
           </Link>
         </header>
 
-        {isAlbum(release) ? (
-          release.presaveMode ? (
-            <AlbumPresaveSection album={release} />
-          ) : (
-            <AlbumSection album={release} />
-          )
-        ) : release.presaveMode ? (
-          <PresaveSection release={release} />
-        ) : (
-          <LiveSection release={release} />
-        )}
+        {/* initial={false}: tornando sulla pagina le animazioni non ripartono */}
+        <AnimatePresence initial={isFirstVisit}>
+          <Fragment key="content">
+            {isAlbum(release) ? (
+              release.presaveMode ? (
+                <AlbumPresaveSection album={release} />
+              ) : (
+                <AlbumSection album={release} />
+              )
+            ) : release.presaveMode ? (
+              <PresaveSection release={release} />
+            ) : (
+              <LiveSection release={release} />
+            )}
+          </Fragment>
+        </AnimatePresence>
       </div>
       {isNativeApp && <AppTabBar />}
     </>

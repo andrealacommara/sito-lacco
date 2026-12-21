@@ -3,7 +3,7 @@ import type { LiveEvent } from "@/config/liveEvents";
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@heroui/react";
 import clsx from "clsx";
 
@@ -26,6 +26,7 @@ import NotFoundPage from "@/pages/notFoundPage";
 import { isNativeApp, openExternal } from "@/lib/native";
 import { addLiveToCalendar } from "@/lib/calendar";
 import AppTabBar from "@/components/appTabBar";
+import { useFirstVisit } from "@/utils/useFirstVisit";
 
 // ============================ ANIMAZIONI ============================ //
 const fadeUp = (delay: number) => ({
@@ -495,6 +496,7 @@ export default function EventPage() {
 
   // Pagina immersiva sempre scura: barra del browser nera a prescindere dal tema.
   useThemeColor(event ? "#000000" : null);
+  const isFirstVisit = useFirstVisit();
 
   if (!event) return <NotFoundPage />;
 
@@ -583,15 +585,23 @@ export default function EventPage() {
           </Link>
         </header>
 
-        <main className="flex flex-col items-center flex-1 w-full px-5 pb-16 gap-12">
-          <EventHero event={event} isPast={isPast} />
-          {isPast ? (
-            <RecapSection event={event} />
-          ) : (
-            <UpcomingSection event={event} />
-          )}
-          {otherEvents.length > 0 && <OtherLiveSection events={otherEvents} />}
-        </main>
+        {/* initial={false}: tornando sulla pagina le animazioni non ripartono */}
+        <AnimatePresence initial={isFirstVisit}>
+          <main
+            key="content"
+            className="flex flex-col items-center flex-1 w-full px-5 pb-16 gap-12"
+          >
+            <EventHero event={event} isPast={isPast} />
+            {isPast ? (
+              <RecapSection event={event} />
+            ) : (
+              <UpcomingSection event={event} />
+            )}
+            {otherEvents.length > 0 && (
+              <OtherLiveSection events={otherEvents} />
+            )}
+          </main>
+        </AnimatePresence>
       </div>
       {isNativeApp && <AppTabBar />}
     </>

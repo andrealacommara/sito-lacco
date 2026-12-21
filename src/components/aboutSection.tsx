@@ -7,6 +7,8 @@ import SmartImage, {
   type ImageLikeImport,
 } from "./smartImage";
 
+import { useFirstVisit } from "@/utils/useFirstVisit";
+
 function useInView(
   ref: React.RefObject<HTMLDivElement | null>,
   threshold = 0.1,
@@ -44,6 +46,7 @@ export function AboutSection({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref);
+  const isFirstVisit = useFirstVisit();
 
   return (
     <div ref={ref} className="overflow-x-hidden px-4 py-6">
@@ -64,7 +67,7 @@ export function AboutSection({
         <motion.div
           animate={inView ? { opacity: 1, scale: 1 } : {}}
           className="relative shrink-0 flex justify-center"
-          initial={{ opacity: 0, scale: 0.97 }}
+          initial={isFirstVisit && { opacity: 0, scale: 0.97 }}
           transition={{ duration: 0.7, ease: "easeOut" }}
         >
           <SmartImage
@@ -79,7 +82,7 @@ export function AboutSection({
         <motion.p
           animate={inView ? { opacity: 1, x: 0 } : {}}
           className="relative text-lg md:text-2xl text-white/90 leading-relaxed text-left"
-          initial={{ opacity: 0, x: reversed ? -80 : 80 }}
+          initial={isFirstVisit && { opacity: 0, x: reversed ? -80 : 80 }}
           transition={{ duration: 0.8, ease: "easeOut" }}
         >
           {text.split(". ").map((sentence, i, arr) => (

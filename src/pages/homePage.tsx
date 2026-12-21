@@ -34,6 +34,7 @@ import { getUpcomingLiveEvents } from "@/config/liveEvents";
 import LiveEventCard from "@/components/liveEventCard";
 import AlbumCard from "@/components/albumCard";
 import SongCard from "@/components/songCard";
+import { useFirstVisit } from "@/utils/useFirstVisit";
 
 // ========================== HOME PAGE COMPONENT ========================== //
 // Displays an introduction to the artist and includes a Spotify player.
@@ -42,6 +43,10 @@ export default function HomePage() {
   // State that tracks whether the image has been loaded.
   // Used to show a “skeleton” effect until the image is ready.
   const upcomingLive = getUpcomingLiveEvents();
+  const isFirstVisit = useFirstVisit();
+  // Animazione d'ingresso dell'hero: solo alla prima apertura della pagina.
+  const enter = (animation: string) =>
+    isFirstVisit ? { animation } : undefined;
   // Tutte le release in pre-save (album + singoli), in ordine cronologico di uscita.
   const presaveReleases = [...albums, ...singles]
     .filter(
@@ -129,7 +134,7 @@ export default function HomePage() {
       <section className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-16 items-center max-w-5xl mx-auto py-8 md:py-12 px-4">
         <div
           className="flex justify-center"
-          style={{ animation: "fadeInScale 0.7s ease-out both" }}
+          style={enter("fadeInScale 0.7s ease-out both")}
         >
           <SmartImage
             isBlurred
@@ -146,21 +151,21 @@ export default function HomePage() {
         <div className="flex flex-col gap-5 text-center md:text-left">
           <span
             className="text-danger uppercase tracking-[0.2em] text-xs font-bold"
-            style={{ animation: "fadeInUp 0.5s ease 0.2s both" }}
+            style={enter("fadeInUp 0.5s ease 0.2s both")}
           >
             Pop · R&B · Hip-Hop
           </span>
 
           <p
             className="text-3xl lg:text-4xl xl:text-5xl font-bold text-foreground leading-tight font-hero"
-            style={{ animation: "fadeInUp 0.6s ease 0.35s both" }}
+            style={enter("fadeInUp 0.6s ease 0.35s both")}
           >
             Per chi sente più di quanto riesca a dire.
           </p>
 
           <p
             className="text-base lg:text-lg text-default-500 leading-relaxed font-hero"
-            style={{ animation: "fadeInUp 0.5s ease 0.5s both" }}
+            style={enter("fadeInUp 0.5s ease 0.5s both")}
           >
             Lacco è un cantante e cantautore che trasforma emozioni, esperienze
             e frammenti di vita in storie da ascoltare.
