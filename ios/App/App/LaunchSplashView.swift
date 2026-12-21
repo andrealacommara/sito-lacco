@@ -185,6 +185,8 @@ final class LaunchSplashView: UIView {
         addSubview(logoContainer)
 
         let glowView = UIImageView(image: glow)
+        // Su sfondo bianco l'alone rosso sporca il logo: solo in scuro.
+        glowView.isHidden = !dark
         let blurView = UIImageView(image: blurred)
         let sharpView = UIImageView(image: sharp)
         for v in [glowView, blurView, sharpView] {

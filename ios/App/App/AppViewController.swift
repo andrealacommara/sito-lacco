@@ -29,6 +29,10 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(NativeSettingsPlugin())
         bridge?.registerPluginInstance(NativeSplashPlugin())
 
+        // Swipe dal bordo sinistro per tornare alla pagina precedente, come nelle
+        // app iOS: funziona anche con la cronologia di React Router (pushState).
+        webView?.allowsBackForwardNavigationGestures = true
+
         // App avviata dal tocco su una notifica: il plugin push lo trattiene
         // finché il codice web non aggiunge il listener (src/lib/push.ts).
         if let response = AppDelegate.pendingNotificationResponse, let bridge = bridge {
