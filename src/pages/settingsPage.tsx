@@ -28,6 +28,7 @@ import { hasNativeSettings, NativeSettings } from "@/lib/nativeSettings";
 import {
   getPermissionState,
   getSavedTopics,
+  PUSH_TOPICS_EVENT,
   PUSH_TOPICS,
   setPushTopics,
   type PushTopic,
@@ -104,7 +105,7 @@ function usePushSettings() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void (async () => {
+    const load = async () => {
       const [saved, permission] = await Promise.all([
         getSavedTopics(),
         getPermissionState(),
@@ -112,7 +113,13 @@ function usePushSettings() {
 
       setDenied(permission === "denied");
       setTopics(permission === "granted" ? saved : []);
-    })();
+    };
+
+    void load();
+    // Richiesta della prima apertura conclusa mentre la pagina è aperta.
+    window.addEventListener(PUSH_TOPICS_EVENT, load);
+
+    return () => window.removeEventListener(PUSH_TOPICS_EVENT, load);
   }, []);
 
   const toggle = useCallback(
