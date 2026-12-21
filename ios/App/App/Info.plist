@@ -37,6 +37,8 @@
 	<string>Per aggiungere i concerti di Lacco al tuo calendario.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Per aggiungere i concerti di Lacco al tuo calendario.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Per salvare nel rullino le foto dei concerti di Lacco.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
