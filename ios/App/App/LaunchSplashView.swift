@@ -73,6 +73,7 @@ final class LaunchSplashView: UIView {
     private func build(dark: Bool) {
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         let ink: UIColor = dark ? .white : .black
+        // Su sfondo bianco l'alone rosso pieno è troppo: in chiaro è più tenue.
         let red = self.red
         let w = bounds.width, h = bounds.height
 
@@ -92,7 +93,7 @@ final class LaunchSplashView: UIView {
             let sharp = Self.render(base, color: ink, size: logoSize, pad: pad, scale: scale)
             let blurred = Self.blur(sharp, radius: 22 * scale * logoW / 300)
             let glow = Self.blur(
-                Self.render(base, color: red, size: logoSize, pad: pad, scale: scale),
+                Self.render(base, color: red.withAlphaComponent(dark ? 1 : 0.35), size: logoSize, pad: pad, scale: scale),
                 radius: 14 * scale * logoW / 300
             )
             DispatchQueue.main.async {
@@ -185,8 +186,6 @@ final class LaunchSplashView: UIView {
         addSubview(logoContainer)
 
         let glowView = UIImageView(image: glow)
-        // Su sfondo bianco l'alone rosso sporca il logo: solo in scuro.
-        glowView.isHidden = !dark
         let blurView = UIImageView(image: blurred)
         let sharpView = UIImageView(image: sharp)
         for v in [glowView, blurView, sharpView] {
