@@ -42,6 +42,11 @@
             "comment": "Aperto nel browser"
           },
           {
+            "/": "/takemytask/*",
+            "exclude": true,
+            "comment": "Aperto nel browser"
+          },
+          {
             "/": "/spotify",
             "exclude": true,
             "comment": "Aperto nel browser"
