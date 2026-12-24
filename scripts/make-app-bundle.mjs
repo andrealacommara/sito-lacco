@@ -28,9 +28,11 @@ const { version } = JSON.parse(
   fs.readFileSync(path.join(APP_DIR, "version.json"), "utf8"),
 );
 
-// File e cartelle che nell'app non servono (SEO, server, download pesanti).
+// File e cartelle che nell'app non servono (SEO, server, download pesanti,
+// pagine di altre app).
 const EXCLUDE = [
   /^app(\/|$)/,
+  /^takemytask(\/|$)/,
   /^\.vite(\/|$)/,
   /^\.htaccess$/,
   /^presskit-files\/HQ\/.*\.zip$/,
