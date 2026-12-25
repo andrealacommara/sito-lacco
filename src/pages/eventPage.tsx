@@ -13,7 +13,12 @@ import {
   getOtherLiveEvents,
   isPastLiveEvent,
 } from "@/config/liveEvents";
-import { formatLongDate } from "@/config/date";
+import {
+  LIVE_TIME_ZONE,
+  formatLiveTime,
+  formatLongDate,
+  toLiveIsoString,
+} from "@/config/date";
 import { ARTIST_ID, artistSameAs, buildBreadcrumbJsonLd } from "@/config/site";
 import SmartImage, { resolveImageSource } from "@/components/smartImage";
 import Countdown from "@/components/countdown";
@@ -141,13 +146,6 @@ function MapPinIcon({ className }: IconProps) {
 
 // ============================== HELPERS ============================= //
 
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString("it-IT", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function mapsUrl(event: LiveEvent): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${event.venue}, ${event.address ?? event.city}`,
@@ -166,7 +164,7 @@ function buildEventJsonLd(
     "@context": "https://schema.org",
     "@type": "MusicEvent",
     name: event.title,
-    startDate: event.date.toISOString(),
+    startDate: toLiveIsoString(event.date),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     url: pageUrl,
@@ -257,7 +255,7 @@ function EventHero({ event, isPast }: { event: LiveEvent; isPast: boolean }) {
         <div className="flex flex-col items-center gap-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm sm:text-base font-semibold text-white [&>svg]:text-danger">
             <CalendarIcon />
-            <span>{formatLongDate(event.date)}</span>
+            <span>{formatLongDate(event.date, LIVE_TIME_ZONE)}</span>
           </div>
           <p className="text-white/60 text-sm tracking-wide">
             {event.venue} · {event.city}
@@ -356,7 +354,9 @@ function UpcomingSection({ event }: { event: LiveEvent }) {
             </>
           )}
           Show{" "}
-          <strong className="font-semibold">{formatTime(event.date)}</strong>
+          <strong className="font-semibold">
+            {formatLiveTime(event.date)}
+          </strong>
         </DetailRow>
         {event.address && (
           <DetailRow href={mapsUrl(event)} icon={<MapPinIcon />}>
@@ -506,7 +506,7 @@ export default function EventPage() {
   const bgUrl = resolveImageSource(event.poster ?? heroLacco);
   const metaDescription =
     event.description?.replace(/\n/g, " ").trim() ||
-    `${event.title} — concerto live di Lacco a ${event.venue}, ${event.city} il ${formatLongDate(event.date)}.`;
+    `${event.title} — concerto live di Lacco a ${event.venue}, ${event.city} il ${formatLongDate(event.date, LIVE_TIME_ZONE)}.`;
   const pageUrl = `https://www.lacco.it/live/${event.slug}`;
   // OG dedicata generata da generate-og-events.mjs quando esiste il poster
   // (stesso criterio: poster su disco → og-<slug>.jpg). Altrimenti la generica.

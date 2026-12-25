@@ -5,6 +5,7 @@ import { Button, Card } from "@heroui/react";
 
 import heroLacco from "@/assets/images/lacco/heroLacco.avif";
 import Countdown from "@/components/countdown";
+import { LIVE_TIME_ZONE, formatLiveTime } from "@/config/date";
 import ReleaseDateBadge from "@/components/releaseDateBadge";
 import SmartImage, { resolveImageSource } from "@/components/smartImage";
 
@@ -154,7 +155,11 @@ export default function LiveEventCard({ event }: Props) {
           </p>
         </div>
 
-        <ReleaseDateBadge date={event.date} variant="dark" />
+        <ReleaseDateBadge
+          date={event.date}
+          timeZone={LIVE_TIME_ZONE}
+          variant="dark"
+        />
 
         <Countdown releaseDate={event.date} scaleAt="lg" variant="dark" />
 
@@ -179,7 +184,7 @@ export default function LiveEventCard({ event }: Props) {
             <span>
               {event.doorsTime && `Ingresso ${event.doorsTime}`}
               {event.doorsTime && <span className="mx-1.5 opacity-40">·</span>}
-              {`Show ${event.date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`}
+              {`Show ${formatLiveTime(event.date)}`}
             </span>
           </div>
           {event.lineup && event.lineup.length > 0 && (

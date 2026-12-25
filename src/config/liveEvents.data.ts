@@ -6,11 +6,13 @@
 // Aggiungere un evento qui è l'unica fonte di verità per slug/date/biglietti:
 // da qui derivano sia la pagina live sia il sitemap/prerender.
 
+import { liveDate } from "@/config/date";
+
 // Campi dell'evento esclusi poster/gallery (agganciati altrove dai file su disco).
 export type LiveEventData = {
   slug: string;
   title: string;
-  date: Date; // show start — target of the Countdown
+  date: Date; // show start (Italian time, via liveDate) — target of the Countdown
   doorsTime?: string;
   venue: string;
   address?: string;
@@ -27,7 +29,7 @@ export const liveEventsData: LiveEventData[] = [
   {
     slug: "into-the-laccoverse",
     title: "INTO THE LACCOVERSE",
-    date: new Date("2026-07-11T21:00:00"),
+    date: liveDate("2026-07-11", "21:00"),
     doorsTime: "20:00",
     venue: "CPG Torino",
     address: "Strada delle Cacce, 36, 10135 Torino (TO)",
@@ -41,7 +43,7 @@ export const liveEventsData: LiveEventData[] = [
   {
     slug: "tempo-perso-live",
     title: "Tempo perso LIVE",
-    date: new Date("2026-01-30T21:00:00"),
+    date: liveDate("2026-01-30", "21:00"),
     doorsTime: "20:00",
     venue: "CPG Torino",
     address: "Strada delle Cacce, 36, 10135 Torino (TO)",

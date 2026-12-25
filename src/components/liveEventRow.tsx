@@ -3,6 +3,7 @@ import type { LiveEvent } from "@/config/liveEvents";
 import { Link } from "react-router-dom";
 
 import heroLacco from "@/assets/images/lacco/heroLacco.avif";
+import { LIVE_TIME_ZONE } from "@/config/date";
 import SmartImage, { resolveImageSource } from "@/components/smartImage";
 
 function ChevronRightIcon() {
@@ -29,6 +30,7 @@ function formatShortDate(date: Date): string {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: LIVE_TIME_ZONE,
   });
 }
 
