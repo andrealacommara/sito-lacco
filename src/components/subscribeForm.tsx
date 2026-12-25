@@ -72,7 +72,6 @@ export default function SubscribeForm({
 
       if (data.ok) {
         setDone(true);
-        toast.success("Ti abbiamo inviato un benvenuto!");
       } else {
         toast.danger(data.message ?? "Errore. Riprova.");
       }
@@ -86,14 +85,24 @@ export default function SubscribeForm({
   return (
     <>
       {done ? (
-        <p
-          className="text-center text-sm text-default-500 py-2"
+        <div
+          className="flex flex-col items-center gap-2 py-4 text-center"
+          role="status"
           style={{ animation: "fadeInUp 0.4s ease both" }}
         >
-          Benvenuto in famiglia
-        </p>
+          <p className="font-display text-3xl font-semibold text-danger">
+            Benvenuto in famiglia
+          </p>
+          <p className="text-base text-default-600">
+            Ti abbiamo inviato un&apos;email di benvenuto.
+          </p>
+        </div>
       ) : (
-        <form className="flex flex-col gap-3 w-full" onSubmit={handleSubmit}>
+        <form
+          noValidate
+          className="flex flex-col gap-3 w-full"
+          onSubmit={handleSubmit}
+        >
           {/* Honeypot nascosto */}
           <input
             aria-hidden="true"

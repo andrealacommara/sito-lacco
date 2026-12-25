@@ -7,6 +7,8 @@ import { RouterProvider } from "react-aria-components"; // React Aria router bri
 import { ToastProvider } from "@heroui/react"; // Toast system provider for global notifications
 import { useHref, useNavigate } from "react-router-dom"; // React Router hooks for navigation and URL resolution
 
+import { isNativeApp } from "@/lib/native";
+
 // ========================== MODULE EXTENSION ========================== //
 /**
  * Extends React Aria's RouterConfig to use React Router's navigation
@@ -37,7 +39,11 @@ export function Provider({ children }: { children: React.ReactNode }) {
   return (
     <RouterProvider navigate={navigate} useHref={useHref}>
       {/* Global toast provider for app-wide notifications */}
-      <ToastProvider placement="bottom end" width={380} />
+      {/* Nell'app in basso ci sono tab bar nativa e tastiera, che li coprirebbero */}
+      <ToastProvider
+        placement={isNativeApp ? "top" : "bottom end"}
+        width={380}
+      />
       {/* Render the wrapped application content */}
       {children}
     </RouterProvider>

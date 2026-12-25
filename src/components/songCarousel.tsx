@@ -133,7 +133,7 @@ export default function SongCarousel({
 
         <div
           ref={scrollContainerRef}
-          className="flex py-6 overflow-x-auto overflow-y-visible snap-x snap-mandatory scroll-smooth scrollbar-hide cursor-grab active:cursor-grabbing max-w-full touch-pan-x"
+          className="flex py-6 overflow-x-auto overflow-y-visible snap-x snap-mandatory scroll-smooth scrollbar-hide cursor-grab active:cursor-grabbing max-w-full touch-pan-x touch-pan-y"
         >
           <div ref={startSpacerRef} className="shrink-0" />
           {songs.map((song) => (

@@ -158,6 +158,9 @@ export default function ContactPage() {
 
           <Form
             className="w-full space-y-6 justify-around"
+            // "aria": con la validazione nativa un campo vuoto blocca l'invio senza
+            // alcun messaggio; così decide sendEmail, che avvisa con un toast.
+            validationBehavior="aria"
             onSubmit={sendEmail}
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 w-full">
@@ -200,7 +203,7 @@ export default function ContactPage() {
                 className="rounded-xl w-full sm:w-auto"
                 isDisabled={isLoading}
                 type="submit"
-                variant="primary"
+                variant="danger"
               >
                 {isLoading ? <Spinner size="sm" /> : "Invia"}
               </Button>

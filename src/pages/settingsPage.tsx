@@ -10,7 +10,7 @@ import type { SettingsSpec } from "@/lib/nativeSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { Switch, toast } from "@heroui/react";
+import { Switch } from "@heroui/react";
 
 import DefaultLayout from "@/layouts/default";
 import { siteConfig } from "@/config/site";
@@ -97,65 +97,88 @@ const NOTIFICATIONS_FOOTER =
   "Scegli cosa vuoi sapere. Puoi cambiare idea quando vuoi.";
 const DENIED_FOOTER =
   "Le notifiche sono disattivate per Lacco. Attivale dalle Impostazioni di iOS.";
+const FAILED_FOOTER = "Non sono riuscito a salvare. Riprova tra poco.";
 
 // ========================== PUSH STATE ========================== //
 function usePushSettings() {
   const [topics, setTopics] = useState<PushTopic[]>([]);
   const [denied, setDenied] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Ultima scelta fatta (anche se non ancora salvata) e numero dell'ultimo tocco.
+  const chosenRef = useRef<PushTopic[]>([]);
+  const lastToggleRef = useRef(0);
+  const savingRef = useRef(false);
+
+  const show = useCallback((next: PushTopic[]) => {
+    chosenRef.current = next;
+    setTopics(next);
+  }, []);
+
+  const load = useCallback(async () => {
+    const toggleAtStart = lastToggleRef.current;
+    const [saved, permission] = await Promise.all([
+      getSavedTopics(),
+      getPermissionState(),
+    ]);
+
+    // Una scelta in corso di salvataggio è più recente di quella letta qui.
+    if (savingRef.current || toggleAtStart !== lastToggleRef.current) return;
+    setDenied(permission === "denied");
+    show(permission === "granted" ? saved : []);
+  }, [show]);
 
   useEffect(() => {
-    const load = async () => {
-      const [saved, permission] = await Promise.all([
-        getSavedTopics(),
-        getPermissionState(),
-      ]);
-
-      setDenied(permission === "denied");
-      setTopics(permission === "granted" ? saved : []);
-    };
-
     void load();
     // Richiesta della prima apertura conclusa mentre la pagina è aperta.
     window.addEventListener(PUSH_TOPICS_EVENT, load);
 
     return () => window.removeEventListener(PUSH_TOPICS_EVENT, load);
-  }, []);
+  }, [load]);
 
+  // Lo switch cambia subito; il salvataggio va avanti da solo e, se fallisce, si
+  // torna allo stato salvato.
   const toggle = useCallback(
     async (key: PushTopic, on: boolean) => {
-      const next = on
-        ? [...new Set([...topics, key])]
-        : topics.filter((t) => t !== key);
+      const id = ++lastToggleRef.current;
+      const others = chosenRef.current.filter((t) => t !== key);
+      const next = on ? [...others, key] : others;
 
-      setBusy(true);
+      savingRef.current = true;
+      setFailed(false);
+      show(next);
       try {
-        setTopics(await setPushTopics(next));
-        setDenied(false);
+        await setPushTopics(next);
+        if (id === lastToggleRef.current) savingRef.current = false;
       } catch (err) {
+        // C'è un tocco più recente: l'esito che conta è il suo.
+        if (id !== lastToggleRef.current) return;
+        savingRef.current = false;
         if (err instanceof Error && err.message === "permission-denied") {
           setDenied(true);
-          setTopics([]);
+          show([]);
         } else {
-          toast.danger("Non sono riuscito a salvare. Riprova tra poco.");
-          // Rimette gli switch nativi nello stato reale.
-          setTopics([...topics]);
+          setFailed(true);
+          await load();
         }
-      } finally {
-        setBusy(false);
       }
     },
-    [topics],
+    [load, show],
   );
 
-  return { topics, denied, busy, toggle };
+  return { topics, denied, failed, toggle };
+}
+
+function notificationsFooter(denied: boolean, failed: boolean) {
+  if (denied) return DENIED_FOOTER;
+
+  return failed ? FAILED_FOOTER : NOTIFICATIONS_FOOTER;
 }
 
 // ========================== NATIVE SCREEN ========================== //
 function buildSpec(
   topics: PushTopic[],
   denied: boolean,
-  busy: boolean,
+  failed: boolean,
 ): SettingsSpec {
   return {
     title: "Impostazioni",
@@ -163,7 +186,7 @@ function buildSpec(
       {
         id: "notifiche",
         header: "Notifiche",
-        footer: denied ? DENIED_FOOTER : NOTIFICATIONS_FOOTER,
+        footer: notificationsFooter(denied, failed),
         rows: [
           ...PUSH_TOPICS.map(({ key, label, hint }) => ({
             id: `topic:${key}`,
@@ -171,7 +194,7 @@ function buildSpec(
             title: label,
             subtitle: hint,
             value: topics.includes(key),
-            disabled: busy || denied,
+            disabled: denied,
           })),
           ...(denied
             ? [
@@ -214,10 +237,10 @@ function buildSpec(
 
 function NativeSettingsScreen() {
   const navigate = useNavigate();
-  const { topics, denied, busy, toggle } = usePushSettings();
+  const { topics, denied, failed, toggle } = usePushSettings();
   const spec = useMemo(
-    () => buildSpec(topics, denied, busy),
-    [topics, denied, busy],
+    () => buildSpec(topics, denied, failed),
+    [topics, denied, failed],
   );
   // Gli handler degli eventi nativi leggono sempre lo stato più recente.
   const toggleRef = useRef(toggle);
@@ -327,7 +350,7 @@ function ExternalList({
 }
 
 function WebSettings() {
-  const { topics, denied, busy, toggle } = usePushSettings();
+  const { topics, denied, failed, toggle } = usePushSettings();
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-8 py-6">
@@ -349,7 +372,7 @@ function WebSettings() {
               </div>
               <Switch
                 aria-labelledby={`topic-${key}`}
-                isDisabled={busy || denied}
+                isDisabled={denied}
                 isSelected={topics.includes(key)}
                 onChange={(on) => void toggle(key, on)}
               >
@@ -361,7 +384,7 @@ function WebSettings() {
           ))}
         </ul>
         <p className="px-4 text-[13px] text-default-500">
-          {denied ? DENIED_FOOTER : NOTIFICATIONS_FOOTER}
+          {notificationsFooter(denied, failed)}
         </p>
       </section>
 

@@ -104,14 +104,24 @@ export function useNativeApp() {
       const NativeSplash = registerPlugin<{
         hide(options: { theme?: string; expiresAt?: number }): Promise<void>;
       }>("NativeSplash");
-      const savedTheme = localStorage.getItem("user-theme");
-      const savedAt = Number(localStorage.getItem("user-theme-timestamp"));
+      const syncSplash = () => {
+        const savedTheme = localStorage.getItem("user-theme");
+        const savedAt = Number(localStorage.getItem("user-theme-timestamp"));
 
-      await NativeSplash.hide(
-        savedTheme && savedAt
-          ? { theme: savedTheme, expiresAt: savedAt + 24 * 60 * 60 * 1000 }
-          : {},
-      ).catch(() => undefined);
+        return NativeSplash.hide(
+          savedTheme && savedAt
+            ? { theme: savedTheme, expiresAt: savedAt + 24 * 60 * 60 * 1000 }
+            : {},
+        ).catch(() => undefined);
+      };
+
+      await syncSplash();
+      // Tema cambiato durante l'uso: va salvato subito, o il prossimo avvio
+      // mostra la splash col tema vecchio. A splash già chiusa hide() salva e basta.
+      new MutationObserver(() => void syncSplash()).observe(root, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
 
       void initPush((path) => navigateRef.current(path));
       void initAppUpdater();

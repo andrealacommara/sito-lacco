@@ -10,9 +10,9 @@ import {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_MESSAGE_LENGTH = 10;
 
-// Una email all'admin per richiesta. È protetto solo dalla anon key, che essendo
-// nel bundle è pubblica: di fatto è un endpoint aperto, e senza tetto è un
-// secondo canale di mail bombing accanto a send-magic-link.
+// Una email all'admin per richiesta. È un endpoint pubblico (verify_jwt = false in
+// config.toml): senza tetto è un secondo canale di mail bombing accanto a
+// send-magic-link.
 const RULES: RateLimitRule[] = [
   { name: "contact-ip", limit: 3, windowSeconds: 3600, scope: "ip" },
   { name: "contact", limit: 30, windowSeconds: 3600, scope: "global" },

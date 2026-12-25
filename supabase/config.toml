@@ -19,6 +19,10 @@ verify_jwt = false
 [functions.send-magic-link]
 verify_jwt = false
 
+# Form Contatti: il client non manda JWT. Protetta da rate limit e validazione.
+[functions.send-contact-email]
+verify_jwt = false
+
 # Chiamata dall'app iOS senza sessione: registra/cancella il token push.
 [functions.push-register]
 verify_jwt = false
