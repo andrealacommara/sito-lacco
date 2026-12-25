@@ -24,11 +24,16 @@ function CalendarIcon() {
 type Props = {
   date: Date;
   variant?: "dark" | "light";
+  timeZone?: string; // solo per i live, vedi formatLongDate
 };
 
 // Badge con la data di uscita, riproduce lo stile usato dalla LiveEventCard.
 // `dark` per le card su sfondo scuro, `light` per la releasePage in tema chiaro.
-export default function ReleaseDateBadge({ date, variant = "dark" }: Props) {
+export default function ReleaseDateBadge({
+  date,
+  variant = "dark",
+  timeZone,
+}: Props) {
   const styles =
     variant === "dark"
       ? "border-white/15 bg-white/5 text-white"
@@ -39,7 +44,7 @@ export default function ReleaseDateBadge({ date, variant = "dark" }: Props) {
       className={`inline-flex max-w-full items-center justify-center gap-2 rounded-full border px-3 sm:px-4 py-1.5 text-xs xs:text-sm sm:text-base font-semibold [&>svg]:text-danger ${styles}`}
     >
       <CalendarIcon />
-      <span>{formatLongDate(date)}</span>
+      <span>{formatLongDate(date, timeZone)}</span>
     </div>
   );
 }
