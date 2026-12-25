@@ -8,9 +8,9 @@ import {
   TextField,
   Label,
   Input,
-  toast,
 } from "@heroui/react";
 
+import { InlineNotice, useNotice } from "@/components/admin/inlineNotice";
 import RichTextEditor from "@/components/richTextEditor";
 import {
   renderTemplate,
@@ -68,6 +68,7 @@ export default function TemplateStudio() {
   const [title, setTitle] = useState("");
   const [bodyHtml, setBodyHtml] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const { notice, notify, clearNotice } = useNotice();
 
   // Verifichiamo a runtime se il pannello di condivisione nativo con file è
   // disponibile, invece di indovinare dal solo touch: alcuni browser supportano
@@ -109,9 +110,13 @@ export default function TemplateStudio() {
 
     if (!canvas) return;
 
-    renderTemplate(canvas, buildOptions(current)).catch(() => {
-      if (!cancelled) toast.danger("Errore nel rendering dell'anteprima");
-    });
+    renderTemplate(canvas, buildOptions(current))
+      .then(() => {
+        if (!cancelled) clearNotice("preview");
+      })
+      .catch(() => {
+        if (!cancelled) notify("preview", "danger", "Anteprima non riuscita");
+      });
 
     return () => {
       cancelled = true;
@@ -133,6 +138,7 @@ export default function TemplateStudio() {
   // Scarica (desktop e mobile): file separati nel filesystem/Download.
   const output = async (formats: Format[]) => {
     setDownloading(true);
+    clearNotice();
     try {
       const files = await Promise.all(
         formats.map(async (f) => {
@@ -146,11 +152,13 @@ export default function TemplateStudio() {
         downloadBlob(f, f.name);
         await new Promise((r) => setTimeout(r, 400));
       }
-      toast.success(
+      notify(
+        "download",
+        "success",
         formats.length > 1 ? "Immagini scaricate" : "Immagine scaricata",
       );
     } catch {
-      toast.danger("Errore durante il salvataggio");
+      notify("download", "danger", "Salvataggio non riuscito");
     } finally {
       setDownloading(false);
     }
@@ -169,6 +177,7 @@ export default function TemplateStudio() {
     if (!canvas) return;
 
     setDownloading(true);
+    clearNotice();
     try {
       const blob: Blob = await new Promise((resolve, reject) =>
         canvas.toBlob(
@@ -186,7 +195,9 @@ export default function TemplateStudio() {
         return;
       }
       console.warn("Condivisione nativa non riuscita:", e);
-      toast.danger(
+      notify(
+        "download",
+        "danger",
         "Non è stato possibile aprire la condivisione. Usa 'Scarica' e poi salva l'immagine dalla galleria/download del telefono.",
       );
     } finally {
@@ -305,6 +316,7 @@ export default function TemplateStudio() {
 
         {/* ── Preview ─────────────────────────────────────────────── */}
         <div className="flex-1 flex flex-col items-center gap-4 min-w-0">
+          <InlineNotice at="preview" notice={notice} />
           <div className="max-w-full rounded-2xl border border-default-200 bg-default-50 p-3 shadow-md ring-1 ring-black/5">
             <div className="relative inline-block max-w-full">
               <canvas
@@ -372,6 +384,7 @@ export default function TemplateStudio() {
           Scarica tutti
         </Button>
       </div>
+      <InlineNotice at="download" className="text-center" notice={notice} />
     </div>
   );
 }

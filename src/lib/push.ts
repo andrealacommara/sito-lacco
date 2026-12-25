@@ -101,12 +101,28 @@ function obtainToken(): Promise<string> {
   });
 }
 
+// Una richiesta alla volta e vince l'ultima: con tocchi ravvicinati le scelte
+// intermedie ancora in coda si saltano, così il server finisce sullo stato giusto.
+let queue: Promise<unknown> = Promise.resolve();
+let latestRequest = 0;
+
+export function setPushTopics(topics: PushTopic[]): Promise<PushTopic[]> {
+  const id = ++latestRequest;
+  const run = queue.then(() =>
+    id === latestRequest ? applyPushTopics(topics) : topics,
+  );
+
+  queue = run.catch(() => undefined);
+
+  return run;
+}
+
 /**
  * Salva le categorie scelte. Con almeno una categoria chiede il permesso (se
  * serve), registra il dispositivo e invia il token; con zero categorie cancella
  * il token dal server. Restituisce le categorie effettivamente attive.
  */
-export async function setPushTopics(topics: PushTopic[]): Promise<PushTopic[]> {
+async function applyPushTopics(topics: PushTopic[]): Promise<PushTopic[]> {
   if (!isNativeApp) return [];
 
   if (topics.length === 0) {

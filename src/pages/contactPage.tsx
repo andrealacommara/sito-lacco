@@ -1,7 +1,7 @@
 // ========================== MAIN IMPORTS ========================== //
 // Essential libraries and components for the contact form, state management, and layout
 
-import { useState } from "react"; // React hook for local state management
+import { useEffect, useState } from "react"; // React hooks for local state management
 import { Helmet } from "react-helmet-async"; // SEO and meta tags
 import {
   Form,
@@ -11,7 +11,6 @@ import {
   TextArea,
   Button,
   Spinner,
-  toast,
 } from "@heroui/react"; // HeroUI v3 components
 
 import DefaultLayout from "@/layouts/default"; // Main site layout (Navbar + Footer)
@@ -20,6 +19,11 @@ import { title } from "@/components/primitives"; // Predefined typography style 
 // ========================== CONTACT PAGE COMPONENT ========================== //
 // Manages the contact form, sending messages via the send-contact-email Edge Function, and user feedback
 
+// Stato dell'invio, mostrato al posto del pulsante o subito sotto (niente toast).
+type SendStatus = "idle" | "sending" | "sent";
+
+const SENT_MESSAGE_MS = 6000;
+
 export default function ContactPage() {
   const [formData, setFormData] = useState({
     name: "",
@@ -27,51 +31,46 @@ export default function ContactPage() {
     message: "",
   });
 
-  const [isLoading, setLoading] = useState(false);
+  const [status, setStatus] = useState<SendStatus>("idle");
+  const [error, setError] = useState("");
   const MIN_MESSAGE_LENGTH = 10;
 
-  // ========================== FORM RESET FUNCTION ========================== //
-  const formReset = (field: string) => {
-    if (field === "all")
-      return setFormData({ name: "", email: "", message: "" });
-    setFormData({ ...formData, [field]: "" });
-  };
+  // Dopo qualche secondo la conferma lascia di nuovo il posto al pulsante.
+  useEffect(() => {
+    if (status !== "sent") return undefined;
+    const timer = window.setTimeout(() => setStatus("idle"), SENT_MESSAGE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
   // ========================== SEND EMAIL FUNCTION ========================== //
   const sendEmail = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (status !== "idle") return;
+    setError("");
 
     const trimmedName = formData.name.trim();
     const trimmedEmail = formData.email.trim();
     const trimmedMessage = formData.message.trim();
 
     if (!trimmedName) {
-      toast.warning("Nome obbligatorio.", {
-        description: "Inserisci il tuo nome prima di inviare.",
-        timeout: 5000,
-      });
+      setError("Inserisci il tuo nome prima di inviare");
 
       return;
     }
 
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      toast.warning("Email non valida.", {
-        description: "Inserisci un indirizzo email valido.",
-        timeout: 5000,
-      });
+      setError("Inserisci un indirizzo email valido");
 
       return;
     }
 
     if (trimmedMessage.length < MIN_MESSAGE_LENGTH) {
-      toast.warning("Messaggio troppo breve.", {
-        description: "Scrivi almeno un paio di frasi prima di inviare.",
-        timeout: 5000,
-      });
+      setError("Scrivi almeno un paio di frasi prima di inviare");
 
       return;
     }
-    setLoading(true);
+    setStatus("sending");
     try {
       const res = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-contact-email`,
@@ -88,23 +87,15 @@ export default function ContactPage() {
 
       if (!res.ok) throw new Error(await res.text());
 
-      toast.success("Messaggio inviato con successo!", {
-        description: "Riceverai una risposta al più presto.",
-        timeout: 5000,
-      });
-
-      formReset("all");
-    } catch (error) {
+      setFormData({ name: "", email: "", message: "" });
+      setStatus("sent");
+    } catch (err) {
       if (import.meta.env.DEV) {
-        console.error("error: ", error);
+        console.error("error: ", err);
       }
-      toast.danger("Errore durante l'invio del messaggio.", {
-        description:
-          "Si è verificato un errore. Per favore, riprova più tardi.",
-        timeout: 5000,
-      });
-    } finally {
-      setLoading(false);
+      // I campi restano compilati: si può riprovare senza riscrivere nulla.
+      setError("Invio non riuscito, riprova più tardi");
+      setStatus("idle");
     }
   };
 
@@ -158,6 +149,9 @@ export default function ContactPage() {
 
           <Form
             className="w-full space-y-6 justify-around"
+            // "aria": con la validazione nativa un campo vuoto blocca l'invio senza
+            // alcun messaggio; così decide sendEmail, che lo scrive sotto il pulsante.
+            validationBehavior="aria"
             onSubmit={sendEmail}
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 w-full">
@@ -195,15 +189,40 @@ export default function ContactPage() {
               <TextArea placeholder="Inserisci il tuo messaggio qui" rows={5} />
             </TextField>
 
-            <div className="flex w-full justify-center">
-              <Button
-                className="rounded-xl w-full sm:w-auto"
-                isDisabled={isLoading}
-                type="submit"
-                variant="primary"
-              >
-                {isLoading ? <Spinner size="sm" /> : "Invia"}
-              </Button>
+            {/* Altezza minima fissa: il cambio pulsante/conferma non sposta la pagina */}
+            <div className="flex min-h-14 w-full flex-col items-center justify-center gap-3">
+              {status !== "sent" && (
+                <Button
+                  className="rounded-xl w-full sm:w-auto sm:min-w-32"
+                  isPending={status === "sending"}
+                  type="submit"
+                  variant="danger"
+                >
+                  {status === "sending" ? (
+                    <>
+                      <Spinner color="current" size="sm" />
+                      Invio in corso…
+                    </>
+                  ) : (
+                    "Invia"
+                  )}
+                </Button>
+              )}
+              <div role="status">
+                {status === "sent" && (
+                  <div style={{ animation: "fadeInUp 0.4s ease both" }}>
+                    <p className="font-display text-xl font-semibold text-danger">
+                      Messaggio inviato
+                    </p>
+                    <p className="text-sm text-default-600">
+                      Grazie per averci scritto, risponderemo al più presto
+                    </p>
+                  </div>
+                )}
+              </div>
+              <p className="text-sm text-danger empty:hidden" role="alert">
+                {error}
+              </p>
             </div>
           </Form>
         </div>

@@ -22,7 +22,6 @@ import {
   Chip,
   Skeleton,
   Spinner,
-  toast,
   CheckboxContent,
 } from "@heroui/react";
 import { Helmet } from "react-helmet-async";
@@ -38,6 +37,7 @@ import TemplateStudio from "@/components/admin/templateStudio";
 import InstagramSection from "@/components/admin/instagramSection";
 import PushSection from "@/components/admin/pushSection";
 import AdminSelect from "@/components/admin/adminSelect";
+import { InlineNotice, useNotice } from "@/components/admin/inlineNotice";
 import MfaChallenge from "@/components/admin/mfaChallenge";
 import MfaSetup from "@/components/admin/mfaSetup";
 import DefaultLayout from "@/layouts/default";
@@ -133,6 +133,9 @@ export default function AdminPage() {
     () => document.documentElement.getAttribute("data-theme") === "dark",
   );
 
+  // Esito delle azioni, mostrato accanto a chi le ha generate
+  const { notice, notify, clearNotice } = useNotice();
+
   // ── Auth ────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -180,7 +183,7 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setStats((await res.json()) as AdminStatsResponse);
     } catch {
-      // La dashboard è un'informazione accessoria: nessun toast se il fetch fallisce.
+      // La dashboard è un'informazione accessoria: nessun avviso se il fetch fallisce.
     }
   }, []);
 
@@ -223,13 +226,14 @@ export default function AdminPage() {
 
         setSubscribers(data.subscribers ?? []);
         setTotal(data.total ?? 0);
+        clearNotice("list");
       } catch {
-        toast.danger("Errore nel caricamento iscritti");
+        notify("list", "danger", "Errore nel caricamento iscritti");
       } finally {
         setSubsLoading(false);
       }
     },
-    [],
+    [notify, clearNotice],
   );
 
   useEffect(() => {
@@ -271,6 +275,7 @@ export default function AdminPage() {
   }, [searchInput]);
 
   const switchTab = (t: Tab) => {
+    clearNotice();
     setConfirmSend(false);
     setConfirmUnsubscribe(false);
     setTab(t);
@@ -328,6 +333,7 @@ export default function AdminPage() {
   const handleSyncResend = async () => {
     if (!session) return;
     setSyncLoading(true);
+    clearNotice();
     try {
       const res = await fetch(`${EF_BASE}/admin-sync-resend`, {
         method: "POST",
@@ -336,7 +342,9 @@ export default function AdminPage() {
       const data = (await res.json()) as AdminSyncResendResponse;
 
       if (data.ok) {
-        toast.success(
+        notify(
+          "sync",
+          "success",
           `Sincronizzato: ${data.updated ?? 0} aggiornati su ${data.checked ?? 0} contatti Resend`,
         );
         await fetchSubscribers(
@@ -350,10 +358,10 @@ export default function AdminPage() {
         );
         await fetchStats(session);
       } else {
-        toast.danger(data.error ?? "Errore sincronizzazione");
+        notify("sync", "danger", data.error ?? "Errore sincronizzazione");
       }
     } catch {
-      toast.danger("Errore di rete");
+      notify("sync", "danger", "Errore di rete");
     } finally {
       setSyncLoading(false);
     }
@@ -367,6 +375,7 @@ export default function AdminPage() {
     }
     if (!session || unsubscribableSelected.length === 0) return;
     setUnsubscribeLoading(true);
+    clearNotice();
     setConfirmUnsubscribe(false);
     try {
       const res = await fetch(`${EF_BASE}/admin-subscribers`, {
@@ -382,7 +391,11 @@ export default function AdminPage() {
       const data = (await res.json()) as AdminUnsubscribeResponse;
 
       if (data.ok) {
-        toast.success(`Disiscritti ${data.updated ?? 0} iscritti`);
+        notify(
+          "selection",
+          "success",
+          `Disiscritti ${data.updated ?? 0} iscritti`,
+        );
         setSelectedSubscribers([]);
         await fetchSubscribers(
           session,
@@ -395,10 +408,14 @@ export default function AdminPage() {
         );
         await fetchStats(session);
       } else {
-        toast.danger(data.error ?? "Errore durante la disiscrizione");
+        notify(
+          "selection",
+          "danger",
+          data.error ?? "Errore durante la disiscrizione",
+        );
       }
     } catch {
-      toast.danger("Errore di rete");
+      notify("selection", "danger", "Errore di rete");
     } finally {
       setUnsubscribeLoading(false);
     }
@@ -409,6 +426,7 @@ export default function AdminPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginLoading(true);
+    clearNotice();
 
     try {
       const res = await fetch(`${EF_BASE}/send-magic-link`, {
@@ -421,12 +439,12 @@ export default function AdminPage() {
       const data: SendMagicLinkResponse = await res.json();
 
       if (!data.ok) {
-        toast.danger(data.message ?? "Errore nell'invio");
+        notify("login", "danger", data.message ?? "Errore nell'invio");
       } else {
         setView("check-email");
       }
     } catch {
-      toast.danger("Errore di rete");
+      notify("login", "danger", "Errore di rete");
     } finally {
       setLoginLoading(false);
     }
@@ -439,11 +457,12 @@ export default function AdminPage() {
       !addEmail.trim() ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addEmail.trim())
     ) {
-      toast.danger("Email non valida");
+      notify("add", "danger", "Email non valida");
 
       return;
     }
     setAddLoading(true);
+    clearNotice();
     try {
       const res = await fetch(`${EF_BASE}/admin-subscribers`, {
         method: "POST",
@@ -460,7 +479,7 @@ export default function AdminPage() {
       const data = await res.json();
 
       if (data.ok) {
-        toast.success("Iscritto aggiunto");
+        notify("add", "success", "Iscritto aggiunto");
         setAddEmail("");
         setAddFirstName("");
         await fetchSubscribers(
@@ -474,10 +493,10 @@ export default function AdminPage() {
         );
         await fetchStats(session);
       } else {
-        toast.danger(data.error ?? "Errore durante l'aggiunta");
+        notify("add", "danger", data.error ?? "Errore durante l'aggiunta");
       }
     } catch {
-      toast.danger("Errore di rete");
+      notify("add", "danger", "Errore di rete");
     } finally {
       setAddLoading(false);
     }
@@ -488,6 +507,7 @@ export default function AdminPage() {
 
     if (!file || !session) return;
     setImageUploading(true);
+    clearNotice();
     const ext = file.name.split(".").pop() ?? "jpg";
     const path = `${Date.now()}.${ext}`;
     const { error } = await supabase.storage
@@ -495,7 +515,7 @@ export default function AdminPage() {
       .upload(path, file, { upsert: false });
 
     if (error) {
-      toast.danger("Errore upload immagine");
+      notify("image", "danger", "Caricamento immagine non riuscito");
     } else {
       const { data } = supabase.storage
         .from("broadcast-images")
@@ -551,7 +571,7 @@ export default function AdminPage() {
 
       setDryCount(data.recipientCount ?? 0);
     } catch {
-      toast.danger("Errore dry run");
+      notify("dry", "danger", "Conteggio destinatari non riuscito");
     } finally {
       setBroadcastLoading(false);
     }
@@ -568,11 +588,12 @@ export default function AdminPage() {
 
   const handleSend = async (recipientIds?: string[]) => {
     if (!subject.trim() || !emailBody.replace(/<[^>]*>/g, "").trim()) {
-      toast.danger("Compila oggetto e testo della mail");
+      notify("send", "danger", "Compila oggetto e testo della mail");
 
       return;
     }
     if (!confirmSend) {
+      clearNotice();
       setConfirmSend(true);
 
       return;
@@ -580,6 +601,7 @@ export default function AdminPage() {
     if (!session) return;
     setBroadcastLoading(true);
     setConfirmSend(false);
+    clearNotice();
     try {
       const payload: BroadcastBody = {
         subject: subject.trim(),
@@ -601,7 +623,9 @@ export default function AdminPage() {
           ? ` (${data.syncUpdated} contatti riallineati con Resend prima dell'invio)`
           : "";
 
-        toast.success(
+        notify(
+          "send",
+          "success",
           recipientIds
             ? `Inviato a ${data.sent ?? 0} destinatari`
             : `Inviato a ${data.recipientCount ?? 0} iscritti${syncNote}`,
@@ -611,13 +635,12 @@ export default function AdminPage() {
         setImagePublicUrl("");
         setCtaText("");
         setCtaUrl("");
-        setDryCount(null);
         if (recipientIds) setSelectedSubscribers([]);
       } else {
-        toast.danger(data.error ?? "Errore invio");
+        notify("send", "danger", data.error ?? "Errore invio");
       }
     } catch {
-      toast.danger("Errore di rete");
+      notify("send", "danger", "Errore di rete");
     } finally {
       setBroadcastLoading(false);
     }
@@ -645,6 +668,7 @@ export default function AdminPage() {
                 {loginLoading ? <Spinner size="sm" /> : "Accedi"}
               </Button>
             </form>
+            <InlineNotice at="login" notice={notice} />
           </div>
         </div>
       </DefaultLayout>
@@ -886,6 +910,12 @@ export default function AdminPage() {
                     </Button>
                   </div>
 
+                  <InlineNotice
+                    at="sync"
+                    className="text-right"
+                    notice={notice}
+                  />
+
                   {/* Selection bar */}
                   {selectedSubscribers.length > 0 && (
                     <div className="flex flex-col gap-3 text-sm rounded-lg px-3 py-3 bg-default-50 border border-default-100">
@@ -954,6 +984,17 @@ export default function AdminPage() {
                     </div>
                   )}
 
+                  <InlineNotice
+                    at="selection"
+                    className="text-center"
+                    notice={notice}
+                  />
+                  <InlineNotice
+                    at="list"
+                    className="text-center"
+                    notice={notice}
+                  />
+
                   {/* Header colonne */}
                   {!subsLoading && subscribers.length > 0 && (
                     <div className="flex items-center gap-3 px-2 pb-2 border-b border-default-200 text-xs font-medium text-default-400 uppercase tracking-wide">
@@ -1021,7 +1062,8 @@ export default function AdminPage() {
                         </Skeleton>
                       ))}
                     </div>
-                  ) : subscribers.length === 0 ? (
+                  ) : subscribers.length === 0 &&
+                    notice?.at === "list" ? null : subscribers.length === 0 ? (
                     <p className="text-default-400 text-sm py-6 text-center">
                       Nessun iscritto trovato.
                     </p>
@@ -1175,6 +1217,7 @@ export default function AdminPage() {
                       >
                         {addLoading ? <Spinner size="sm" /> : "Aggiungi"}
                       </Button>
+                      <InlineNotice at="add" notice={notice} />
                     </form>
                   </div>
                 </div>
@@ -1290,6 +1333,7 @@ export default function AdminPage() {
                             type="file"
                             onChange={handleImageUpload}
                           />
+                          <InlineNotice at="image" notice={notice} />
                         </div>
                         <div className="flex gap-3 flex-wrap">
                           <TextField
@@ -1419,7 +1463,13 @@ export default function AdminPage() {
                         </div>
                       )}
 
-                      {!isIndividuale && (
+                      <InlineNotice
+                        at="dry"
+                        className="text-center"
+                        notice={notice}
+                      />
+
+                      {!isIndividuale && notice?.at !== "dry" && (
                         <p className="text-xs text-default-400 text-center">
                           {dryCount !== null ? (
                             <>
@@ -1435,6 +1485,11 @@ export default function AdminPage() {
                       )}
                     </>
                   )}
+                  <InlineNotice
+                    at="send"
+                    className="text-center"
+                    notice={notice}
+                  />
                 </div>
               )}
             </>

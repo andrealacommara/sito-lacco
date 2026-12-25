@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { InputOTP, REGEXP_ONLY_DIGITS } from "@heroui/react";
 
 // Le caselle hanno di default lo stesso grigio delle card admin: bordo e sfondo
@@ -14,20 +15,27 @@ export default function MfaCodeInput({
   onComplete,
   isDisabled,
   isInvalid,
-  autoFocus,
+  focusWhenReady,
 }: {
   value: string;
   onChange: (value: string) => void;
   onComplete?: (value: string) => void;
   isDisabled?: boolean;
   isInvalid?: boolean;
-  autoFocus?: boolean;
+  /** Porta il cursore sulle caselle appena sono attive (anche dopo un errore). */
+  focusWhenReady?: boolean;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusWhenReady && !isDisabled) inputRef.current?.focus();
+  }, [focusWhenReady, isDisabled]);
+
   return (
     <InputOTP
+      ref={inputRef}
       aria-label="Codice di verifica a 6 cifre"
       autoComplete="one-time-code"
-      autoFocus={autoFocus}
       inputMode="numeric"
       isDisabled={isDisabled}
       isInvalid={isInvalid}
