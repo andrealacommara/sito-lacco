@@ -14,6 +14,7 @@ import {
   parseExportEntries,
   zipEntries,
 } from "../_shared/instagramExportParse.ts";
+import { isExportReliable } from "../_shared/instagram.ts";
 import { importExport, normalizeExport } from "../_shared/instagramImport.ts";
 import { unfollowersTelegramHtml } from "../_shared/instagramNotify.ts";
 import { enforceRateLimit, type RateLimitRule } from "../_shared/rateLimit.ts";
@@ -142,9 +143,20 @@ async function runImport(sql: Db) {
       parsed.following,
     );
 
-    // Export incrementale senza follower (caricamento già concluso, vedi
-    // MIN_AGE_MS): niente diff, si passa al successivo.
-    if (followers.length === 0) {
+    // Gli export programmati di Meta sono incrementali: dopo il primo, il file
+    // dei follower manca o contiene solo i follower NUOVI del giorno. Una lista
+    // così non è uno snapshot: salvarla diventerebbe l'ultimo snapshot e il
+    // prossimo export completo verrebbe confrontato con pochi nomi. Si importa
+    // solo una lista completa (stessa soglia di `isExportReliable`).
+    const account = await sql<{ followers_count: number }[]>`
+      select followers_count from instagram.account_snapshots
+      order by captured_at desc limit 1
+    `;
+
+    if (
+      followers.length === 0 ||
+      !isExportReliable(followers.length, account[0]?.followers_count)
+    ) {
       await record(sql, unit, "empty");
       results.push({ name: unit.name, status: "empty" });
       continue;
