@@ -18,10 +18,10 @@ import {
   Spinner,
   TextArea,
   TextField,
-  toast,
 } from "@heroui/react";
 
 import AdminSelect from "@/components/admin/adminSelect";
+import { InlineNotice, useNotice } from "@/components/admin/inlineNotice";
 import { catalog } from "@/config/catalog";
 import { liveEventsData } from "@/config/liveEvents.data";
 import { EF_BASE } from "@/lib/supabase";
@@ -49,6 +49,7 @@ export default function PushSection({ session }: { session: Session }) {
   const [url, setUrl] = useState("/");
   const [sending, setSending] = useState<"test" | "all" | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
+  const { notice, notify, clearNotice } = useNotice();
 
   const authHeaders = useMemo(
     () => ({
@@ -108,15 +109,20 @@ export default function PushSection({ session }: { session: Session }) {
       .then((data) => {
         if (!cancelled) setStats(data);
       })
-      .catch(() => toast.danger("Errore nel caricamento delle notifiche"));
+      .catch(() => {
+        if (!cancelled) {
+          notify("load", "danger", "Errore nel caricamento delle notifiche");
+        }
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [authHeaders, reloadKey]);
+  }, [authHeaders, reloadKey, notify]);
 
   const send = async (test: boolean) => {
     setSending(test ? "test" : "all");
+    clearNotice();
     try {
       const res = await fetch(`${EF_BASE}/admin-push`, {
         method: "POST",
@@ -126,12 +132,14 @@ export default function PushSection({ session }: { session: Session }) {
       const data = (await res.json()) as AdminPushSendResponse;
 
       if (!data.ok) {
-        toast.danger(data.error ?? "Invio non riuscito");
+        notify("send", "danger", data.error ?? "Invio non riuscito");
 
         return;
       }
       if (data.targeted === 0) {
-        toast.warning(
+        notify(
+          "send",
+          "warning",
           test
             ? "Nessun dispositivo di prova registrato"
             : "Nessun dispositivo iscritto a questa categoria",
@@ -139,7 +147,9 @@ export default function PushSection({ session }: { session: Session }) {
 
         return;
       }
-      toast.success(
+      notify(
+        "send",
+        "success",
         `${test ? "Prova inviata" : "Notifica inviata"}: ${data.sent}/${data.targeted}` +
           (data.removed ? ` (${data.removed} dispositivi rimossi)` : ""),
       );
@@ -151,7 +161,7 @@ export default function PushSection({ session }: { session: Session }) {
       }
       setReloadKey((k) => k + 1);
     } catch {
-      toast.danger("Invio non riuscito");
+      notify("send", "danger", "Invio non riuscito");
     } finally {
       setSending(null);
       setConfirmAll(false);
@@ -164,8 +174,25 @@ export default function PushSection({ session }: { session: Session }) {
 
   if (!stats) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner />
+      <div className="flex flex-col items-center gap-3 py-12">
+        {notice ? (
+          <>
+            <InlineNotice at="load" notice={notice} />
+            <Button
+              className="rounded-xl"
+              size="sm"
+              variant="outline"
+              onPress={() => {
+                clearNotice();
+                setReloadKey((k) => k + 1);
+              }}
+            >
+              Riprova
+            </Button>
+          </>
+        ) : (
+          <Spinner />
+        )}
       </div>
     );
   }
@@ -313,6 +340,8 @@ export default function PushSection({ session }: { session: Session }) {
             </Button>
           )}
         </div>
+        <InlineNotice at="send" className="text-right" notice={notice} />
+        <InlineNotice at="load" className="text-right" notice={notice} />
         <p className="text-xs text-default-500">
           &quot;Invia prova&quot; arriva solo alle build installate da Xcode e
           non finisce nello storico.

@@ -54,19 +54,19 @@ export default function ContactPage() {
     const trimmedMessage = formData.message.trim();
 
     if (!trimmedName) {
-      setError("Inserisci il tuo nome prima di inviare.");
+      setError("Inserisci il tuo nome prima di inviare");
 
       return;
     }
 
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError("Inserisci un indirizzo email valido.");
+      setError("Inserisci un indirizzo email valido");
 
       return;
     }
 
     if (trimmedMessage.length < MIN_MESSAGE_LENGTH) {
-      setError("Scrivi almeno un paio di frasi prima di inviare.");
+      setError("Scrivi almeno un paio di frasi prima di inviare");
 
       return;
     }
@@ -94,7 +94,7 @@ export default function ContactPage() {
         console.error("error: ", err);
       }
       // I campi restano compilati: si può riprovare senza riscrivere nulla.
-      setError("Invio non riuscito. Il testo è ancora qui: riprova tra poco.");
+      setError("Invio non riuscito, riprova più tardi");
       setStatus("idle");
     }
   };
@@ -215,7 +215,7 @@ export default function ContactPage() {
                       Messaggio inviato
                     </p>
                     <p className="text-sm text-default-600">
-                      Grazie per avermi scritto, ti rispondo appena posso.
+                      Grazie per averci scritto, risponderemo al più presto
                     </p>
                   </div>
                 )}

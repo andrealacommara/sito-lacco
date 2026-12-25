@@ -23,11 +23,11 @@ import {
   Chip,
   Dropdown,
   Spinner,
-  toast,
 } from "@heroui/react";
 import clsx from "clsx";
 
 import AdminSelect from "@/components/admin/adminSelect";
+import { InlineNotice, useNotice } from "@/components/admin/inlineNotice";
 import { EF_BASE } from "@/lib/supabase";
 import {
   GrowthChart,
@@ -107,6 +107,7 @@ export default function InstagramSection({ session }: { session: Session }) {
   const [stats, setStats] = useState<InstagramStatsResponse | null>(null);
 
   const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const { notice, notify, clearNotice } = useNotice();
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [tags, setTags] = useState<Record<string, InstagramAccountTag>>({});
   const [overrides, setOverrides] = useState<Set<string>>(new Set());
@@ -138,6 +139,7 @@ export default function InstagramSection({ session }: { session: Session }) {
 
   const setTag = useCallback(
     async (username: string, tag: InstagramAccountTag | null) => {
+      clearNotice();
       const prevTag = tags[username] ?? null;
 
       setTags((prev) => {
@@ -161,7 +163,11 @@ export default function InstagramSection({ session }: { session: Session }) {
 
         if (!data.ok) throw new Error();
       } catch {
-        toast.danger("Errore nel salvataggio del tag");
+        notify(
+          "follower",
+          "danger",
+          `Tag di @${username} non salvato, riprova`,
+        );
         setTags((prev) => {
           const next = { ...prev };
 
@@ -172,11 +178,12 @@ export default function InstagramSection({ session }: { session: Session }) {
         });
       }
     },
-    [session.access_token, tags],
+    [session.access_token, tags, notify, clearNotice],
   );
 
   const toggleMark = useCallback(
     async (username: string, value: boolean) => {
+      clearNotice();
       setMarked((prev) => {
         const next = new Set(prev);
 
@@ -198,7 +205,11 @@ export default function InstagramSection({ session }: { session: Session }) {
 
         if (!data.ok) throw new Error();
       } catch {
-        toast.danger("Errore nel salvataggio della spunta");
+        notify(
+          "follower",
+          "danger",
+          `Spunta di @${username} non salvata, riprova`,
+        );
         setMarked((prev) => {
           const next = new Set(prev);
 
@@ -209,7 +220,7 @@ export default function InstagramSection({ session }: { session: Session }) {
         });
       }
     },
-    [session.access_token],
+    [session.access_token, notify, clearNotice],
   );
 
   // "Ora mi segue": correzione manuale del buco tra due export. La Graph API non
@@ -218,6 +229,7 @@ export default function InstagramSection({ session }: { session: Session }) {
   // completo azzera l'override e torna a essere la fonte di verità.
   const toggleOverride = useCallback(
     async (username: string, value: boolean) => {
+      clearNotice();
       setOverrides((prev) => {
         const next = new Set(prev);
 
@@ -242,7 +254,11 @@ export default function InstagramSection({ session }: { session: Session }) {
 
         if (!data.ok) throw new Error();
       } catch {
-        toast.danger("Errore nel salvataggio della correzione");
+        notify(
+          "follower",
+          "danger",
+          `Correzione di @${username} non salvata, riprova`,
+        );
         setOverrides((prev) => {
           const next = new Set(prev);
 
@@ -253,7 +269,7 @@ export default function InstagramSection({ session }: { session: Session }) {
         });
       }
     },
-    [session.access_token],
+    [session.access_token, notify, clearNotice],
   );
 
   // "Non disponibile": account disattivato o eliminato ("Pagina non disponibile"
@@ -261,6 +277,7 @@ export default function InstagramSection({ session }: { session: Session }) {
   // seguivi: per gli altri lo rileva già il server (spariti da entrambe le liste).
   const toggleUnavailable = useCallback(
     async (username: string, value: boolean) => {
+      clearNotice();
       const flip = (on: boolean) =>
         setUnavailable((prev) => {
           const next = new Set(prev);
@@ -285,11 +302,15 @@ export default function InstagramSection({ session }: { session: Session }) {
 
         if (!data.ok) throw new Error();
       } catch {
-        toast.danger("Errore nel salvataggio");
+        notify(
+          "follower",
+          "danger",
+          `Modifica di @${username} non salvata, riprova`,
+        );
         flip(!value);
       }
     },
-    [session.access_token],
+    [session.access_token, notify, clearNotice],
   );
 
   const fetchStats = useCallback(async () => {
@@ -301,9 +322,9 @@ export default function InstagramSection({ session }: { session: Session }) {
 
       setStats(data);
     } catch {
-      toast.danger("Errore nel caricamento delle statistiche IG");
+      notify("load", "danger", "Errore nel caricamento delle statistiche");
     }
-  }, [session.access_token]);
+  }, [session.access_token, notify]);
 
   useEffect(() => {
     // Fetch-on-mount standard; fetchStats è stabile (useCallback).
@@ -313,6 +334,7 @@ export default function InstagramSection({ session }: { session: Session }) {
 
   const handleManualSnapshot = async () => {
     setSnapshotLoading(true);
+    clearNotice();
     try {
       const res = await fetch(`${EF_BASE}/admin-instagram-snapshot`, {
         method: "POST",
@@ -321,13 +343,21 @@ export default function InstagramSection({ session }: { session: Session }) {
       const data = (await res.json()) as InstagramSnapshotResponse;
 
       if (data.ok) {
-        toast.success(`Snapshot ok · ${data.followers ?? "–"} follower`);
+        notify(
+          "snapshot",
+          "success",
+          `Dati aggiornati · ${data.followers ?? "–"} follower`,
+        );
         fetchStats();
       } else {
-        toast.danger(data.error ?? "Errore snapshot");
+        notify(
+          "snapshot",
+          "danger",
+          data.error ?? "Aggiornamento non riuscito",
+        );
       }
     } catch {
-      toast.danger("Errore di rete");
+      notify("snapshot", "danger", "Errore di rete");
     } finally {
       setSnapshotLoading(false);
     }
@@ -335,6 +365,16 @@ export default function InstagramSection({ session }: { session: Session }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Salvataggi dalle liste follower: la riga toccata può essere già fuori
+          schermo, quindi il messaggio segue lo scroll. Altezza zero: quando
+          compare non sposta la lista. */}
+      <div className="pointer-events-none sticky top-4 z-40 -mb-6 flex h-0 justify-center md:top-28">
+        <InlineNotice
+          at="follower"
+          className="h-fit rounded-xl border border-danger/40 bg-background px-4 py-2 shadow-lg"
+          notice={notice}
+        />
+      </div>
       {/* Sub-tab bar */}
       <div className="flex gap-1 sm:gap-2 justify-center">
         {(
@@ -356,10 +396,19 @@ export default function InstagramSection({ session }: { session: Session }) {
         ))}
       </div>
 
+      <InlineNotice at="load" className="text-center" notice={notice} />
+
       {subTab === "dashboard" && (
         <DashboardView
           accessToken={session.access_token}
           snapshotLoading={snapshotLoading}
+          snapshotNotice={
+            <InlineNotice
+              at="snapshot"
+              className="text-right"
+              notice={notice}
+            />
+          }
           stats={stats}
           onSnapshot={handleManualSnapshot}
         />
@@ -724,11 +773,13 @@ function DashboardView({
   stats,
   onSnapshot,
   snapshotLoading,
+  snapshotNotice,
   accessToken,
 }: {
   stats: InstagramStatsResponse | null;
   onSnapshot: () => void;
   snapshotLoading: boolean;
+  snapshotNotice: React.ReactNode;
   accessToken: string;
 }) {
   const delta = stats?.delta7d;
@@ -845,6 +896,7 @@ function DashboardView({
           )}
         </Button>
       </div>
+      {snapshotNotice}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard

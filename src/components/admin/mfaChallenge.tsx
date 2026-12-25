@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Spinner, toast } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
 
 import ShieldIcon from "@/assets/icons/shield.svg?react";
 import MfaCodeInput from "@/components/admin/mfaCodeInput";
@@ -37,7 +37,6 @@ export default function MfaChallenge() {
     if (error) {
       setCode("");
       setInvalid(true);
-      toast.danger("Codice non valido, riprova");
     }
   };
 
@@ -60,7 +59,7 @@ export default function MfaChallenge() {
           </p>
         </div>
         <MfaCodeInput
-          autoFocus
+          focusWhenReady
           isDisabled={loading || !factorId}
           isInvalid={invalid}
           value={code}
@@ -70,6 +69,11 @@ export default function MfaChallenge() {
           }}
           onComplete={verify}
         />
+        {invalid && (
+          <p className="text-sm text-danger" role="alert">
+            Codice non valido, riprova
+          </p>
+        )}
         <div className="flex w-full flex-col gap-2">
           <Button
             className="w-full rounded-xl"

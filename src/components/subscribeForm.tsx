@@ -37,9 +37,9 @@ export default function SubscribeForm({
 
   const validate = (): string | null => {
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return "Inserisci un'email valida.";
+      return "Inserisci un'email valida";
     }
-    if (!consent) return "Accetta il consenso per continuare.";
+    if (!consent) return "Accetta il consenso per continuare";
 
     return null;
   };
@@ -71,10 +71,10 @@ export default function SubscribeForm({
       if (data.ok) {
         setDone(true);
       } else {
-        setError(data.message ?? "Iscrizione non riuscita. Riprova tra poco.");
+        setError(data.message ?? "Iscrizione non riuscita, riprova più tardi");
       }
     } catch {
-      setError("Iscrizione non riuscita. Controlla la connessione e riprova.");
+      setError("Iscrizione non riuscita, riprova più tardi");
     } finally {
       setLoading(false);
     }

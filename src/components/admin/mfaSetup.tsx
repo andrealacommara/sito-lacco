@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Chip,
@@ -10,10 +10,10 @@ import {
   ModalHeader,
   ModalHeading,
   Spinner,
-  toast,
 } from "@heroui/react";
 
 import ShieldIcon from "@/assets/icons/shield.svg?react";
+import { InlineNotice, useNotice } from "@/components/admin/inlineNotice";
 import MfaCodeInput from "@/components/admin/mfaCodeInput";
 import { supabase } from "@/lib/supabase";
 
@@ -33,24 +33,24 @@ export default function MfaSetup() {
   const [invalid, setInvalid] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const refresh = useCallback(async () => {
-    const { data } = await supabase.auth.mfa.listFactors();
-
-    setActive(!!data?.totp.some((f) => f.status === "verified"));
-  }, []);
+  const { notice, notify, clearNotice } = useNotice();
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    supabase.auth.mfa.listFactors().then(({ data }) => {
+      setActive(!!data?.totp.some((f) => f.status === "verified"));
+    });
+  }, []);
 
   const close = () => {
     setEnrollment(null);
     setCode("");
     setInvalid(false);
+    clearNotice();
   };
 
   const startEnrollment = async () => {
     setLoading(true);
+    clearNotice();
     // Un enroll interrotto lascia un fattore `unverified`: va rimosso, altrimenti
     // il nuovo enroll fallisce per friendly name duplicato.
     const { data: factors } = await supabase.auth.mfa.listFactors();
@@ -68,7 +68,7 @@ export default function MfaSetup() {
 
     setLoading(false);
     if (error || !data) {
-      toast.danger("Impossibile avviare l'attivazione");
+      notify("start", "danger", "Impossibile avviare l'attivazione");
 
       return;
     }
@@ -95,22 +95,21 @@ export default function MfaSetup() {
     if (error) {
       setCode("");
       setInvalid(true);
-      toast.danger("Codice non valido, riprova");
 
       return;
     }
     close();
-    toast.success("Verifica in due passaggi attivata");
-    await refresh();
+    // L'etichetta "2FA attiva" al posto del pulsante fa da conferma.
+    setActive(true);
   };
 
   const copySecret = async () => {
     if (!enrollment) return;
     try {
       await navigator.clipboard.writeText(enrollment.secret);
-      toast.success("Chiave copiata");
+      notify("copy", "success", "Chiave copiata");
     } catch {
-      toast.danger("Copia non riuscita");
+      notify("copy", "danger", "Copia non riuscita, selezionala a mano");
     }
   };
 
@@ -132,6 +131,7 @@ export default function MfaSetup() {
 
   return (
     <>
+      <InlineNotice at="start" notice={notice} />
       <Button
         className="rounded-xl gap-1.5"
         isDisabled={loading}
@@ -189,6 +189,7 @@ export default function MfaSetup() {
                   >
                     {enrollment.secret}
                   </button>
+                  <InlineNotice at="copy" className="text-xs" notice={notice} />
                   <p className="text-xs text-default-400">
                     Non riesci a scansionare? Tocca la chiave per copiarla e
                     inseriscila a mano.
@@ -210,6 +211,11 @@ export default function MfaSetup() {
                     }}
                     onComplete={confirmEnrollment}
                   />
+                  {invalid && (
+                    <p className="text-sm text-danger" role="alert">
+                      Codice non valido, riprova
+                    </p>
+                  )}
                 </div>
               </ModalBody>
             )}
