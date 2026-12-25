@@ -11,7 +11,6 @@ import {
   CheckboxIndicator,
   CheckboxContent,
   Spinner,
-  toast,
 } from "@heroui/react";
 
 import { EF_BASE } from "@/lib/supabase";
@@ -34,6 +33,7 @@ export default function SubscribeForm({
   const [hp, setHp] = useState(""); // honeypot
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
 
   const validate = (): string | null => {
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -46,13 +46,11 @@ export default function SubscribeForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     const err = validate();
 
-    if (err) {
-      toast.danger(err);
-
-      return;
-    }
+    setError(err ?? "");
+    if (err) return;
     setLoading(true);
     try {
       const body: SubscribeBody = {
@@ -73,14 +71,20 @@ export default function SubscribeForm({
       if (data.ok) {
         setDone(true);
       } else {
-        toast.danger(data.message ?? "Errore. Riprova.");
+        setError(data.message ?? "Iscrizione non riuscita. Riprova tra poco.");
       }
     } catch {
-      toast.danger("Errore di rete. Riprova.");
+      setError("Iscrizione non riuscita. Controlla la connessione e riprova.");
     } finally {
       setLoading(false);
     }
   };
+
+  const errorMessage = (
+    <p className="text-center text-sm text-danger empty:hidden" role="alert">
+      {error}
+    </p>
+  );
 
   return (
     <>
@@ -143,11 +147,11 @@ export default function SubscribeForm({
               <Button
                 aria-label="Iscriviti"
                 className="rounded-xl"
-                isDisabled={loading}
+                isPending={loading}
                 type="submit"
                 variant="danger"
               >
-                {loading ? <Spinner size="sm" /> : "Iscriviti"}
+                {loading ? <Spinner color="current" size="sm" /> : "Iscriviti"}
               </Button>
             </div>
           ) : (
@@ -176,17 +180,27 @@ export default function SubscribeForm({
             </CheckboxContent>
           </Checkbox>
 
+          {compact && errorMessage}
+
           {!compact && (
             <>
               <Button
                 fullWidth
                 className="rounded-xl"
-                isDisabled={loading}
+                isPending={loading}
                 type="submit"
                 variant="danger"
               >
-                {loading ? <Spinner size="sm" /> : "Avvisami"}
+                {loading ? (
+                  <>
+                    <Spinner color="current" size="sm" />
+                    Iscrizione in corso…
+                  </>
+                ) : (
+                  "Avvisami"
+                )}
               </Button>
+              {errorMessage}
               <p className="text-center text-xs text-default-500">
                 <a
                   className="hover:underline"

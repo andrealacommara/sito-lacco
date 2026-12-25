@@ -288,12 +288,6 @@ html[data-native-app="true"] button {
   user-select: none;
 }
 
-/* ====== APP: TOAST ====== */
-/* In alto (src/provider.tsx), sotto la status bar. */
-html[data-native-app="true"] .toast-region--top {
-  top: calc(env(safe-area-inset-top) + 0.5rem);
-}
-
 /* ====== APP: SFOCATURA GRADUALE DEI MODALI ====== */
 /* HeroUI sui touch toglie il blur durante l'animazione (per i telefoni lenti) e
    lo applica di colpo alla fine: nell'app iOS la GPU regge, quindi il blur
