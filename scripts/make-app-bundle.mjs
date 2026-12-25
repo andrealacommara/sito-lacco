@@ -8,6 +8,7 @@
 // APP_UPDATES_PAUSED=1 scrive "paused": true nel manifest: da usare mentre una
 // build è in review da Apple, così il reviewer vede esattamente il binario inviato.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ZipFile } from "yazl";
@@ -97,12 +98,18 @@ await new Promise((resolve, reject) => {
     .on("error", reject);
 });
 
+// Il plugin @capgo/capacitor-updater accetta lo zip solo se lo SHA-256 coincide.
+const checksum = createHash("sha256")
+  .update(fs.readFileSync(path.join(APP_DIR, zipName)))
+  .digest("hex");
+
 fs.writeFileSync(
   path.join(APP_DIR, "bundle.json"),
   JSON.stringify(
     {
       version,
       url: `${SITE_URL}/app/${zipName}`,
+      checksum,
       nativeApiLevel,
       paused: process.env.APP_UPDATES_PAUSED === "1",
     },
