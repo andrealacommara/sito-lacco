@@ -33,7 +33,9 @@ import { albums, isAlbum, singles } from "@/config/catalog";
 import { getUpcomingLiveEvents } from "@/config/liveEvents";
 import LiveEventCard from "@/components/liveEventCard";
 import AlbumCard from "@/components/albumCard";
+import AppPromo from "@/components/appPromo";
 import SongCard from "@/components/songCard";
+import { isNativeApp } from "@/lib/native";
 import { useFirstVisit } from "@/utils/useFirstVisit";
 
 // ========================== HOME PAGE COMPONENT ========================== //
@@ -206,6 +208,11 @@ export default function HomePage() {
           </div>
         </>
       )}
+
+      {/* ========================== IOS APP SECTION ========================== */}
+      {/* Solo sul sito: dentro l'app non avrebbe senso */}
+      {!isNativeApp && <AppPromo />}
+
       {/* ========================== LINKS SECTION ========================== */}
       <div className="flex flex-row items-center justify-center py-4 md:py-4">
         <h2 className={subtitle()}>Link</h2>

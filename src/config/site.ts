@@ -45,6 +45,11 @@ export const siteConfig = {
   },
 };
 
+// ========================== IOS APP ========================== //
+// Pagina dell'app sull'App Store. L'ID numerico è rispecchiato a mano nel meta
+// tag apple-itunes-app di index.html (HTML statico, non può importare).
+export const APP_STORE_URL = "https://apps.apple.com/it/app/id6850004811";
+
 // ========================== ARTIST ENTITY (SEO) ========================== //
 // Identità unica dell'artista per la disambiguazione delle entità Schema.org.
 // Lo stesso @id viene riusato in home/release/evento così Google consolida tutte

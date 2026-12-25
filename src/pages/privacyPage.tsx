@@ -1,6 +1,7 @@
 import { Helmet } from "react-helmet-async";
 
 import DefaultLayout from "@/layouts/default";
+import { isNativeApp } from "@/lib/native";
 import { title } from "@/components/primitives";
 
 export default function PrivacyPage() {
@@ -230,6 +231,14 @@ export default function PrivacyPage() {
             <p className="text-xs text-default-500 pt-4 border-t border-default-200">
               Ultimo aggiornamento: dicembre 2026
             </p>
+
+            {!isNativeApp && (
+              <p className="text-xs text-default-500">
+                Apple, il logo Apple, iPhone e iPad sono marchi di Apple Inc.,
+                registrati negli Stati Uniti e in altri Paesi. App Store è un
+                marchio di servizio di Apple Inc.
+              </p>
+            )}
           </div>
         </div>
       </div>
