@@ -27,6 +27,8 @@ const CURRENT_VERSION = import.meta.env.VITE_APP_BUNDLE_VERSION as
 type BundleManifest = {
   version: string;
   url: string;
+  /** SHA-256 (hex) dello zip: senza, il plugin rifiuta il download. */
+  checksum: string;
   nativeApiLevel: number;
   paused?: boolean;
 };
@@ -49,16 +51,20 @@ async function checkForBundle() {
     // Solo zip serviti dal nostro dominio.
     if (!manifest.url.startsWith(`${PUBLIC_SITE_URL}/app/`)) return;
 
-    // Già scaricato (es. in un avvio precedente): basta rimetterlo in coda.
+    // Già scaricato per intero (es. in un avvio precedente): basta rimetterlo in
+    // coda. Un download interrotto resta "downloading" e va rifatto.
     const { bundles } = await CapacitorUpdater.list();
     const existing = bundles.find(
-      (b) => b.version === manifest.version && b.status !== "error",
+      (b) =>
+        b.version === manifest.version &&
+        (b.status === "success" || b.status === "pending"),
     );
     const bundle =
       existing ??
       (await CapacitorUpdater.download({
         version: manifest.version,
         url: manifest.url,
+        checksum: manifest.checksum,
       }));
 
     await CapacitorUpdater.next({ id: bundle.id });
